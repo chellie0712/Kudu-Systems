@@ -7,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { currentBranchId, getBranches } from "@/lib/branch";
 import { BranchSwitcher } from "@/components/BranchSwitcher";
 import { SignOutButton } from "@/components/SignOutButton";
+import { NativePush } from "@/components/NativeApp";
 import { tenantDb } from "@/lib/db";
 import { myTaskCounts } from "@/lib/tasks";
 import { approvalCount, approvesAnything } from "@/lib/approvalInbox";
@@ -57,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </aside>
         <main className="print-main min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
+      <NativePush />
     </div>
   );
 }

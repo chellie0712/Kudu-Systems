@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { COMPANY_COOKIE, getUser, googleSignInEnabled, signIn } from "@/auth";
@@ -29,6 +29,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     const active = await platformDb.company.findMany({ where: { active: true }, select: { slug: true }, take: 2 });
     if (active.length === 1) companyCode = active[0].slug;
   }
+
+  // Google blocks its sign-in page inside apps' web views, and Apple then requires "Sign in with Apple"
+  // as well, so the mobile app only offers company code + email + password.
+  const inApp = ((await headers()).get("user-agent") ?? "").includes("KuduApp");
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-charcoal-800 p-4">
@@ -62,7 +66,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </label>
           <button className="btn-primary w-full py-2.5">Sign in</button>
         </form>
-        {googleSignInEnabled && (
+        {googleSignInEnabled && !inApp && (
           <>
             <div className="my-4 flex items-center gap-3 text-xs text-charcoal-400">
               <span className="h-px flex-1 bg-charcoal-100" /> or <span className="h-px flex-1 bg-charcoal-100" />

@@ -26,6 +26,10 @@ Photos are compressed in the browser (max 1600 px JPEG) and uploaded one at a ti
 
 Money is stored in cents (no rounding drift). Document numbers (`QT-0001`, `JC-0001`, `INV-0001`) are reserved atomically, so two people saving at once never get the same number.
 
+## Mobile apps (App Store and Google Play)
+
+`mobile/` holds the iPhone and Android apps (Capacitor). They open the live site, so web changes reach the phones at once, and add push notifications, native printing / PDF, the camera and an offline screen. GitHub Actions builds both in the cloud (no Mac needed). Store submission, step by step: **[docs/mobile-apps.md](docs/mobile-apps.md)**.
+
 ## Tech stack
 
 - **Next.js 15** (App Router, server actions) + **TypeScript** + **Tailwind CSS 4**
