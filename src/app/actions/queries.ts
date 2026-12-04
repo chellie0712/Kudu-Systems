@@ -12,6 +12,7 @@ import { jobCardContactFields, primaryContact } from "@/lib/contacts";
 import { logStatusChange } from "@/lib/statusLog";
 import { PRIORITY_LABELS, QUERY_STATUS_LABELS } from "@/lib/queries";
 import { emit } from "@/lib/workflows/events";
+import { notifyUsers } from "@/lib/push";
 
 const go = (path: string, kind: "msg" | "err", text: string): never =>
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(text)}`);
@@ -57,6 +58,7 @@ export async function createQuery(fd: FormData) {
     },
   });
   await emit(db, "query.created", q.id);
+  if (assignedToId && assignedToId !== user.id) await notifyUsers(db, [assignedToId], { title: `New query ${q.number}`, body: subject, url: `/queries/${q.id}` });
   revalidatePath("/queries");
   redirect(`/queries/${q.id}?msg=Query+${q.number}+logged`);
 }
@@ -96,6 +98,9 @@ export async function updateQuery(fd: FormData) {
       ...(log.length ? { notes: { create: log.map((text) => ({ text, system: true, userName: user.name })) } } : {}),
     },
   });
+  if (assignedToId && assignedToId !== q.assignedToId && assignedToId !== user.id) {
+    await notifyUsers(db, [assignedToId], { title: `Query ${q.number} is now yours`, body: subject, url: path });
+  }
   revalidatePath(path);
   go(path, "msg", "Query saved");
 }

@@ -93,3 +93,37 @@ body {
     margin: 0 !important;
   }
 }
+
+/* Inside the Kudu mobile app (class set in the root layout). Android draws the app edge to edge,
+   behind the status and navigation bars; the app injects their sizes as --safe-area-inset-*.
+   (On iOS the app keeps the page clear of them itself, so these are 0 there.) */
+html.native-app {
+  background: var(--color-charcoal-800);
+}
+html.native-app body {
+  min-height: 100vh;
+  padding-top: var(--safe-area-inset-top, 0px);
+  padding-bottom: var(--safe-area-inset-bottom, 0px);
+  padding-left: var(--safe-area-inset-left, 0px);
+  padding-right: var(--safe-area-inset-right, 0px);
+  background: var(--color-charcoal-50);
+  background-clip: content-box;
+}
+@media print {
+  html.native-app,
+  html.native-app body {
+    background: white;
+    padding: 0;
+  }
+}
+
+/* Public information pages (privacy policy, support). */
+.public-doc h2 {
+  @apply pt-2 text-base font-semibold text-charcoal-800;
+}
+.public-doc ul {
+  @apply list-disc space-y-1 pl-5;
+}
+.public-doc a {
+  @apply text-kudu-700 underline;
+}

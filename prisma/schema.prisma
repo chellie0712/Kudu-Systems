@@ -45,6 +45,7 @@ model User {
   branchId      String? // home branch: the branch shown when they sign in
   branch        Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
   mailAccount   MailAccount? // the mailbox their email campaigns are sent from
+  devices       DeviceToken[] // phones signed in to the Kudu mobile app (push notifications)
   campaignsSent EmailCampaign[]
   accounts      Account[]
   sessions      Session[]
@@ -1378,4 +1379,18 @@ model WebhookDelivery {
 
   @@index([status, nextAttemptAt])
   @@index([webhookId, createdAt])
+}
+
+/// A phone signed in to the Kudu mobile app, so the user can get push notifications.
+/// Removed when they sign out on that phone, or when Apple / Google say the token is no longer valid.
+model DeviceToken {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform   String // "ios" or "android"
+  token      String   @unique // APNs device token (iOS) or Firebase registration token (Android)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
 }

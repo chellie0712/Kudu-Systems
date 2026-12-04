@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kudu Systems</title>
+<style>
+  :root { --kudu: #9b1530; --kudu-dark: #7f0f26; --charcoal: #1f2530; --muted: #5d6676; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: var(--charcoal); }
+  body { display: flex; align-items: center; justify-content: center;
+    padding: calc(16px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 16px calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
+  .card { width: 100%; max-width: 380px; background: #fff; border-top: 4px solid var(--kudu); border-radius: 12px; padding: 28px 24px; box-shadow: 0 10px 30px rgba(31,37,48,.12); text-align: center; }
+  img { height: 96px; width: auto; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 20px; }
+  button { width: 100%; border: 0; border-radius: 8px; padding: 13px; font-size: 16px; font-weight: 600; color: #fff; background: var(--kudu); }
+  button:active { background: var(--kudu-dark); }
+  .hint { font-size: 13px; margin: 16px 0 0; }
+</style>
+</head>
+<body>
+  <!-- Shown by the app when the Kudu site can't be reached (no signal, or the site is down). -->
+  <main class="card">
+    <img src="kudu-logo.png" alt="Kudu Systems" />
+    <h1 id="title">No connection</h1>
+    <p id="text">Kudu Systems can't reach the internet right now. Check your mobile data or Wi-Fi and try again.</p>
+    <button id="retry" type="button">Try again</button>
+    <p class="hint">Jobs you downloaded earlier stay on this phone. Once you are back online, open <b>My jobs (offline)</b> from the menu to keep working without signal next time.</p>
+  </main>
+  <script src="app-url.js"></script>
+  <script>
+    // Retry by loading the live Kudu address again (written by scripts/write-app-url.mjs).
+    var retry = document.getElementById("retry");
+    function start() {
+      retry.disabled = true; retry.textContent = "Connecting…";
+      if (window.KUDU_APP_URL) location.replace(window.KUDU_APP_URL + "/");
+      else location.reload();
+    }
+    retry.addEventListener("click", start);
+    window.addEventListener("online", start);
+  </script>
+</body>
+</html>
