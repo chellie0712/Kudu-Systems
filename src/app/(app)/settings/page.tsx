@@ -344,6 +344,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Link href="/settings/tasks" className="btn-outline">Task rules &amp; escalation</Link>
       </div>
 
+      <div id="import" className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-6">
+        <div>
+          <SectionTitle>Import from CSV</SectionTitle>
+          <p className="text-sm text-charcoal-500">
+            Bring in customers, contacts, stock items, customer assets and pest control products from a spreadsheet or another system, and undo an import if something went wrong.
+          </p>
+        </div>
+        <Link href="/settings/import" className="btn-outline">Import from CSV</Link>
+      </div>
+
       <div id="api" className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-6">
         <div>
           <SectionTitle>API &amp; webhooks</SectionTitle>

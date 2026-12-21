@@ -40,7 +40,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       <PageHeader
         title="Inventory"
         subtitle={`${items.length} item${items.length === 1 ? "" : "s"} · stock value at cost ${money(Math.round(value), sym)} excl. VAT`}
-        actions={can(user, "purchases.view") ? <Link href="/purchase-orders" className="btn-outline">Purchase orders</Link> : undefined}
+        actions={
+          <>
+            {manage && can(user, "data.import") && <Link href="/settings/import?kind=stock" className="btn-outline">Import from CSV</Link>}
+            {can(user, "purchases.view") && <Link href="/purchase-orders" className="btn-outline">Purchase orders</Link>}
+          </>
+        }
       />
       <Flash message={msg} />
       <Flash message={err} tone="error" />

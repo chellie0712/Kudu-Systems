@@ -321,6 +321,22 @@ It answers as the person asking: every look-up checks that person's permissions,
 
 If Claude declines a request, the API automatically retries it on a fallback model in the same call; if that also declines, the copilot says it can't help and the question is not kept in the chat history.
 
+## Import from CSV
+
+**Settings → Import from CSV** (also the "Import from CSV" button on the Customers and Inventory pages) brings records in from a spreadsheet or another system:
+
+- **Customers** with their main contact, phone numbers, addresses, VAT and registration numbers, type and branch
+- **Contacts**: extra people at customers already in Kudu
+- **Stock items** with cost and selling prices, and opening stock for new items
+- **Customer assets**: bait stations, fly units, traps
+- **Pest control products** for the job card
+
+Save the sheet as CSV (Excel: File → Save As → "CSV UTF-8"; Google Sheets: File → Download → CSV). Comma, semicolon and tab separated files and older Excel encodings all work. Kudu guesses which column is which from the headings; you can change the matching, see a preview, and choose whether rows that are already in Kudu are skipped or updated (blank cells never wipe data). Rows with problems are listed with their row number and can be downloaded as a CSV to fix and import again. Each kind has a template to download.
+
+Imports do not start workflows (no welcome emails or tasks for old customers), and email marketing consent is left as "unknown". Every import is listed with an **Undo** button that removes what it added, except records used since (for example a customer with a quotation). Up to 10 000 rows per file; about 5 000 customers took 17 seconds in testing.
+
+Permission: "Import from CSV files" (`data.import`, Admin), plus permission to edit the kind of record being imported.
+
 ## Reports and cashflow
 
 **Reports** (menu, office and admins) for a period: last 12 months by default, presets for this/last month, this quarter, this/last year, or any from–to dates. It follows the branch switcher.

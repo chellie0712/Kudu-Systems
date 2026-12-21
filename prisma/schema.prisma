@@ -201,6 +201,9 @@ model Product {
   regNumber        String  @default("")
   active           Boolean @default(true)
   sortOrder        Int     @default(0)
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
+
+  @@index([importBatchId])
 }
 
 // ---------- Customers ----------
@@ -250,8 +253,10 @@ model Customer {
   emailConsentAt     DateTime?
   emailConsentSource String           @default("") // e.g. "Unsubscribe link in 'Winter special'"
   emailRecipients    EmailRecipient[]
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
 
   @@index([branchId])
+  @@index([importBatchId])
 }
 
 /// A person at the customer. Exactly one is primary when the customer has any contacts;
@@ -273,8 +278,10 @@ model CustomerContact {
   invoices   Invoice[]
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
 
   @@index([customerId])
+  @@index([importBatchId])
 }
 
 // ---------- Quotations ----------
@@ -504,6 +511,9 @@ model StockItem {
   movements    StockMovement[]
   poLines      PurchaseOrderLine[]
   createdAt    DateTime        @default(now())
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
+
+  @@index([importBatchId])
 }
 
 enum StockLocationType {
@@ -715,8 +725,10 @@ model CustomerAsset {
   active        Boolean      @default(true)
   createdAt     DateTime     @default(now())
   checks        AssetCheck[]
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
 
   @@index([customerId])
+  @@index([importBatchId])
 }
 
 /** What was found or done to an asset on a job card. */
@@ -1412,5 +1424,27 @@ model AiUsage {
   createdAt    DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------- CSV import (Settings → Import from CSV) ----------
+
+/// One CSV file imported. Records it added carry its id, so the import can be undone.
+model ImportBatch {
+  id          String    @id @default(cuid())
+  kind        String // customers, contacts, stock, assets, products (src/lib/import/defs.ts)
+  fileName    String    @default("")
+  mode        String    @default("skip") // skip or update rows that match a record already in Kudu
+  created     Int       @default(0)
+  updated     Int       @default(0)
+  skipped     Int       @default(0)
+  failed      Int       @default(0)
+  problems    Json      @default("[]") // [{ row, message }]: rows not imported, or imported with a warning
+  createdBy   String    @default("")
+  createdById String?
+  undoneAt    DateTime?
+  undoneBy    String    @default("")
+  createdAt   DateTime  @default(now())
+
   @@index([createdAt])
 }
