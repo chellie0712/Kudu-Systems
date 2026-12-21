@@ -3,6 +3,8 @@ import type { CalendarEvent } from "@prisma/client";
 import { tenantDb } from "./db";
 import { getSettings } from "./settings";
 import { APP_TIMEZONE } from "./format";
+import { colorByKey, colorFromGoogle } from "./calendar/colors";
+import { toGoogleRecurrence } from "./calendar/recurrence";
 
 export const googleConfigured = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
@@ -48,6 +50,9 @@ function toGoogle(ev: CalendarEvent): calendar_v3.Schema$Event {
     location: ev.location,
     start: ev.allDay ? { date: dateOnly(ev.start) } : { dateTime: ev.start.toISOString(), timeZone: APP_TIMEZONE },
     end: ev.allDay ? { date: dateOnly(ev.end) } : { dateTime: ev.end.toISOString(), timeZone: APP_TIMEZONE },
+    // Repeating events go to Google as one series (RRULE); null clears a series that stopped repeating.
+    recurrence: toGoogleRecurrence(ev, APP_TIMEZONE) ?? null,
+    colorId: colorByKey(ev.color)?.googleId ?? null,
     extendedProperties: {
       private: {
         kuduEventId: ev.id,
@@ -139,6 +144,8 @@ export async function pullFromGoogle(): Promise<{ imported: number; updated: num
 
     for (const item of res.data.items ?? []) {
       if (!item.id) continue;
+      // An occurrence of a series that Kudu keeps as one repeating event: Kudu works the occurrences out itself.
+      if (item.recurringEventId && (await db.calendarEvent.findFirst({ where: { googleEventId: item.recurringEventId, repeat: { not: "" } }, select: { id: true } }))) continue;
       const existing = await db.calendarEvent.findUnique({ where: { googleEventId: item.id } });
       if (item.status === "cancelled") {
         if (existing) {
@@ -165,6 +172,7 @@ export async function pullFromGoogle(): Promise<{ imported: number; updated: num
         end: end.date,
         allDay: start.allDay,
         customerId,
+        ...(item.colorId !== undefined ? { color: colorFromGoogle(item.colorId) } : {}),
         googleCalendarId: g.calendarId,
         googleUpdatedAt: item.updated ? new Date(item.updated) : new Date(),
       };
