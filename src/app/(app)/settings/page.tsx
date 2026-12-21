@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CopilotSettings } from "@/components/CopilotSettings";
 import { authDisabled, requirePermission } from "@/auth";
 import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
@@ -343,6 +344,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Link href="/settings/tasks" className="btn-outline">Task rules &amp; escalation</Link>
       </div>
 
+      <div id="import" className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-6">
+        <div>
+          <SectionTitle>Import from CSV</SectionTitle>
+          <p className="text-sm text-charcoal-500">
+            Bring in customers, contacts, stock items, customer assets and pest control products from a spreadsheet or another system, and undo an import if something went wrong.
+          </p>
+        </div>
+        <Link href="/settings/import" className="btn-outline">Import from CSV</Link>
+      </div>
+
       <div id="api" className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-6">
         <div>
           <SectionTitle>API &amp; webhooks</SectionTitle>
@@ -352,6 +363,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
         <Link href="/settings/api" className="btn-outline">API &amp; webhooks</Link>
       </div>
+
+      <CopilotSettings enabled={s.aiEnabled} dailyLimit={s.aiDailyLimit} />
 
       <div id="statuses" className="card mt-6 p-6">
         <SectionTitle>Job statuses</SectionTitle>

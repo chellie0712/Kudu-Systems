@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/auth";
 import { tenantDb } from "@/lib/db";
 import { customerBranchWhere } from "@/lib/branch";
+import { can } from "@/lib/permissions";
 import { Empty, Flash, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Customers" };
@@ -11,7 +12,7 @@ export default async function CustomersPage({
 }: {
   searchParams: Promise<{ q?: string; archived?: string; msg?: string }>;
 }) {
-  await requirePermission("customers.view");
+  const user = await requirePermission("customers.view");
   const db = await tenantDb();
   const { q = "", archived, msg } = await searchParams;
   const showArchived = archived === "1";
@@ -48,7 +49,12 @@ export default async function CustomersPage({
       <PageHeader
         title="Customers"
         subtitle={`${customers.length} ${showArchived ? "archived" : "active"} customer${customers.length === 1 ? "" : "s"}`}
-        actions={<Link href="/customers/new" className="btn-primary">+ New customer</Link>}
+        actions={
+          <>
+            {can(user, "data.import") && can(user, "customers.edit") && <Link href="/settings/import?kind=customers" className="btn-outline">Import from CSV</Link>}
+            <Link href="/customers/new" className="btn-primary">+ New customer</Link>
+          </>
+        }
       />
       <Flash message={msg} />
       <form className="mb-4 flex flex-wrap gap-2">

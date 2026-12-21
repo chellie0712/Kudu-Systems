@@ -187,6 +187,9 @@ model Settings {
   poApprovalThreshold      Int     @default(0) // cents incl. VAT
   claimAutoApprove         Int     @default(0) // cents incl. VAT; expense claims below this are approved automatically, 0 = all need approval
   annualLeaveDays          Float   @default(15) // working days of annual leave per year (BCEA minimum is 15)
+  // AI copilot (src/lib/ai): needs ANTHROPIC_API_KEY on the server
+  aiEnabled                Boolean @default(true)
+  aiDailyLimit             Int     @default(60) // questions per person per day; 0 = no limit
   warrantyCovers     String  @default("General Pest Control\nTermites / WDI\nRodents\nFumigation\nOther") // one option per line
   warrantyTerms      String  @default("Covers re-treatment of the pest species and areas listed above, if activity recurs under normal conditions; a follow-up fee is applicable.\nExcludes new infestations by a different pest, and conditions beyond our control (alterations, water damage, etc.).\nNotify us in writing within 14 days of any recurring activity to remain covered under this warranty.\nVoid if unauthorised pest control products or other contractors are used in the treated area.\nReasonable access must be given for re-treatment visits; failure to do so may void cover for that area.\nNon-transferable — applies only to the client and property named above.") // one term per line
 }
@@ -199,6 +202,9 @@ model Product {
   regNumber        String  @default("")
   active           Boolean @default(true)
   sortOrder        Int     @default(0)
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
+
+  @@index([importBatchId])
 }
 
 // ---------- Customers ----------
@@ -248,8 +254,10 @@ model Customer {
   emailConsentAt     DateTime?
   emailConsentSource String           @default("") // e.g. "Unsubscribe link in 'Winter special'"
   emailRecipients    EmailRecipient[]
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
 
   @@index([branchId])
+  @@index([importBatchId])
 }
 
 /// A person at the customer. Exactly one is primary when the customer has any contacts;
@@ -271,8 +279,10 @@ model CustomerContact {
   invoices   Invoice[]
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
 
   @@index([customerId])
+  @@index([importBatchId])
 }
 
 // ---------- Quotations ----------
@@ -502,6 +512,9 @@ model StockItem {
   movements    StockMovement[]
   poLines      PurchaseOrderLine[]
   createdAt    DateTime        @default(now())
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
+
+  @@index([importBatchId])
 }
 
 enum StockLocationType {
@@ -713,8 +726,10 @@ model CustomerAsset {
   active        Boolean      @default(true)
   createdAt     DateTime     @default(now())
   checks        AssetCheck[]
+  importBatchId String? // set when the record came from a CSV import, so the import can be undone
 
   @@index([customerId])
+  @@index([importBatchId])
 }
 
 /** What was found or done to an asset on a job card. */
@@ -1393,4 +1408,58 @@ model DeviceToken {
   lastSeenAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// ---------- AI copilot (/copilot) ----------
+
+/// One conversation with the copilot. `messages` is the exchange as sent to the Claude API.
+model AiChat {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String    @default("New chat")
+  messages  Json      @default("[]")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  usage     AiUsage[]
+
+  @@index([userId, updatedAt])
+}
+
+/// Tokens used by one question, for the daily limit and the monthly cost in Settings.
+model AiUsage {
+  id           String   @id @default(cuid())
+  userId       String
+  chatId       String?
+  chat         AiChat?  @relation(fields: [chatId], references: [id], onDelete: SetNull)
+  model        String   @default("")
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  cacheRead    Int      @default(0)
+  cacheWrite   Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------- CSV import (Settings → Import from CSV) ----------
+
+/// One CSV file imported. Records it added carry its id, so the import can be undone.
+model ImportBatch {
+  id          String    @id @default(cuid())
+  kind        String // customers, contacts, stock, assets, products (src/lib/import/defs.ts)
+  fileName    String    @default("")
+  mode        String    @default("skip") // skip or update rows that match a record already in Kudu
+  created     Int       @default(0)
+  updated     Int       @default(0)
+  skipped     Int       @default(0)
+  failed      Int       @default(0)
+  problems    Json      @default("[]") // [{ row, message }]: rows not imported, or imported with a warning
+  createdBy   String    @default("")
+  createdById String?
+  undoneAt    DateTime?
+  undoneBy    String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
 }

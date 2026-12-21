@@ -70,6 +70,8 @@ const RULES = {
   "forms.manage": ADMIN, // build forms and publish web forms
   "forms.delete": ADMIN, // delete forms and submissions
   "workflows.manage": ADMIN, // build automatic workflows and see what they did
+  "ai.use": STAFF, // ask the AI copilot; it only sees and does what the person may
+  "data.import": ADMIN, // import customers, contacts, stock, assets and products from CSV files, and undo an import
   "integrations.manage": ADMIN, // API keys for other systems, and webhooks that tell other systems what happened
   "documents.create": ALL, // make documents (certificates, letters...) from templates, for records they can open
   "documents.view": STAFF, // see all documents made from templates
@@ -165,6 +167,8 @@ export const PERMISSION_INFO: Record<Permission, { group: string; label: string;
   "documents.templates": { group: "Documents", label: "Write and change document templates" },
   "documents.delete": { group: "Documents", label: "Delete documents" },
   "workflows.manage": { group: "Administration", label: "Build workflows (automations)", help: "Workflows act for the whole company: they create tasks, change statuses and can send emails." },
+  "ai.use": { group: "General", label: "Use the AI copilot", help: "It answers from Kudu's records, but only what this person may see, and can add tasks. Each question has a small cost on the company's Claude account." },
+  "data.import": { group: "Administration", label: "Import from CSV files", help: "Adds or updates many records at once. They also need permission to edit the kind of record they import." },
   "integrations.manage": { group: "Administration", label: "API keys and webhooks", help: "Other systems connected this way can read (and with a write key, add) customers and records." },
   "quotations.view": { group: "Quotations", label: "See quotations" },
   "quotations.edit": { group: "Quotations", label: "Create and edit quotations" },
@@ -230,7 +234,9 @@ export const PERMISSION_TABLE: { label: string; permission: Permission; note?: P
   { label: "Forms: see all submissions and web forms", permission: "forms.view", note: { TECHNICIAN: "Own only" } },
   { label: "Forms: build and publish", permission: "forms.manage" },
   { label: "Workflows (automations)", permission: "workflows.manage" },
+  { label: "Import from CSV files", permission: "data.import" },
   { label: "API keys and webhooks", permission: "integrations.manage" },
+  { label: "AI copilot", permission: "ai.use" },
   { label: "Documents: make from templates", permission: "documents.create", note: { TECHNICIAN: "Own jobs" } },
   { label: "Documents: write templates", permission: "documents.templates" },
   { label: "Reports and cashflow", permission: "reports.view" },
