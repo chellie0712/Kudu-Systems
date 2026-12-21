@@ -436,6 +436,22 @@ Optional; nothing changes until you add one in **Settings → Branches** (name, 
 - Branches don't restrict access: anyone with access can switch to any branch. Technicians don't see the switcher (they only see their own jobs).
 - Deleting a branch keeps its customers and users; they just have no branch.
 
+## Calendar
+
+Laid out like Google Calendar. Times are always shown on the business's clock (`APP_TIMEZONE`, default Africa/Johannesburg), whatever time zone the viewer's device is in.
+
+- **Views:** Day, 4 days, Week (default), Month, Year and Schedule, from the view menu or the keys D, X, W, M, Y, A. **Today**, ‹ › and the small month in the sidebar move around. The address keeps the view and date (`/calendar?view=month&date=2026-12-01`), so a refresh or a shared link opens the same place.
+- **Sidebar:** Create, the small month, **Whose calendar** (everyone, just me, or one person; for people who may see the whole calendar) and **My calendars**: Job cards, Customer appointments, Other events and Google, Leave, Public holidays. Switching one off is remembered on that device.
+- **Add:** click an empty time (or drag down over several) for a quick add; click or drag across days in Month view or the all-day row for an all-day event. **More options** (or Create, or the key C) opens the full editor: title, dates and times, all day, repeat, customer, assigned to, location, description and colour.
+- **Repeat:** daily, weekly on a day, every weekday, monthly on a date, yearly, or custom (every N days/weeks/months/years, chosen weekdays, ending never, on a date or after N times). Months without the date (e.g. the 31st) are skipped, as Google does. Changing, moving or deleting one occurrence asks: this event, this and following events, or all events.
+- **Move and resize:** drag an event to another time or day, or drag its bottom edge. Job cards can be dragged too (needs "Assign technicians"), which reschedules the job card, updates Google and notifies the technician. Other job card details are changed on the job card. On phones, tap to open and use Edit; dragging is for mouse.
+- **Details:** click an event for its time, repeat, customer, assigned person, location (opens Google Maps), description and calendar, with Edit, Delete, Duplicate and Open job card.
+- **Search:** the magnifier (or /) searches titles, locations, descriptions and customer names about six months back and seven ahead, listed as a schedule.
+- **Who sees what:** with "See the whole calendar", everything (filtered by the branch switcher). Without it, only their own job cards and events assigned to them. Adding and changing events needs "Add and edit appointments".
+- **Google:** repeating events go to Google as one repeating event (RRULE with exceptions), and the 11 colours are Google's own event colours, so both show the same.
+
+Not built: reminders and notifications before an event, inviting guests by email, booking pages, other people's Google calendars side by side, and dragging on touch screens.
+
 ## Google sign-in and Calendar sync
 
 You need one OAuth client from Google Cloud. About 10 minutes:

@@ -702,11 +702,24 @@ model CalendarEvent {
   customer         Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   jobCardId        String?
   jobCard          JobCard?  @relation(fields: [jobCardId], references: [id], onDelete: SetNull)
+  color            String    @default("") // event colour key (src/lib/calendar/colors.ts); "" = the calendar's colour
+  assignedToId     String? // staff member the appointment is for (job card events use the job card's technician)
+  // Repeating events: the stored start/end are the first occurrence (see src/lib/calendar/recurrence.ts).
+  repeat           String    @default("") // "", DAILY, WEEKLY, MONTHLY, YEARLY
+  repeatInterval   Int       @default(1) // every N days / weeks / months / years
+  repeatDays       Int[]     @default([]) // WEEKLY: weekdays, 0 = Monday … 6 = Sunday
+  repeatUntil      DateTime? // last day an occurrence may start (inclusive, at UTC midnight)
+  repeatCount      Int? // or: stop after this many occurrences
+  exdates          DateTime[] @default([]) // starts of occurrences that were deleted or moved out of the series
+  seriesId         String? // an occurrence edited on its own: the series it came from
   googleEventId    String?   @unique
   googleCalendarId String?
   googleUpdatedAt  DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+
+  @@index([start])
+  @@index([assignedToId])
 }
 
 // ---------- Customer assets ----------
