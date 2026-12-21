@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kudu Systems</string>
+    <string name="title_activity_main">Kudu Systems</string>
+    <string name="package_name">za.co.kudusystems.crm</string>
+    <string name="custom_url_scheme">za.co.kudusystems.crm</string>
+</resources>

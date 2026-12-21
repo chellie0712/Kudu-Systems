@@ -1,6 +1,7 @@
 "use client";
 
 import { clearOffline, getDrafts } from "@/lib/offlineStore";
+import { forgetThisDevice } from "@/lib/native";
 
 /** Sign-out button that also removes the jobs kept on the phone, warning first about work not sent yet. */
 export function SignOutButton() {
@@ -17,6 +18,7 @@ export function SignOutButton() {
         } catch {
           /* no offline storage on this device */
         }
+        await forgetThisDevice();
         form?.requestSubmit();
       }}
     >

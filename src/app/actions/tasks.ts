@@ -10,6 +10,7 @@ import { optDate, str } from "@/lib/form";
 import { fmtDateTime } from "@/lib/format";
 import { nextNumber } from "@/lib/settings";
 import { autoAssign, canSeeTask, TASK_STATUS_LABELS } from "@/lib/tasks";
+import { notifyUsers } from "@/lib/push";
 
 const go = (path: string, kind: "msg" | "err", text: string): never =>
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(text)}`);
@@ -93,6 +94,9 @@ export async function createTask(fd: FormData) {
       },
     },
   });
+  if (t.assignedToId && t.assignedToId !== user.id) {
+    await notifyUsers(db, [t.assignedToId], { title: `New task ${t.number}`, body: t.title, url: `/tasks/${t.id}` });
+  }
   revalidatePath("/tasks");
   const back = str(fd, "returnTo");
   if (back.startsWith("/") && !back.startsWith("//")) go(back, "msg", `Task ${t.number} added`);
@@ -133,6 +137,10 @@ export async function updateTask(fd: FormData) {
     where: { id: before.id },
     data: { ...data, notes: notes.length ? { create: notes.map((text) => ({ text, system: true, userName: user.name })) } : undefined },
   });
+  const newOwner = data.assignedToId as string | null | undefined;
+  if (newOwner && newOwner !== before.assignedToId && newOwner !== user.id) {
+    await notifyUsers(db, [newOwner], { title: `Task ${before.number} is now yours`, body: title, url: path });
+  }
   revalidatePath("/tasks");
   go(path, "msg", "Task saved");
 }

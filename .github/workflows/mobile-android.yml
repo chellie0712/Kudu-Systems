@@ -1,0 +1,106 @@
+# Builds the Kudu Android app in GitHub's cloud. See docs/mobile-apps.md.
+#
+# - On a pull request that changes mobile/: a test build (debug APK), to check it still builds.
+# - Run by hand (Actions → "Mobile app: Android" → Run workflow): a signed release bundle (.aab)
+#   to upload to Google Play, plus an APK you can install on a phone to try it.
+#
+# Settings used (repository → Settings → Secrets and variables → Actions):
+#   Variables: KUDU_APP_URL (live site, e.g. https://crm.kudusystems.co.za), KUDU_APP_ID (optional)
+#   Secrets:   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS,
+#              ANDROID_UPLOAD_KEY_PASSWORD (optional), GOOGLE_SERVICES_JSON (optional, for push)
+name: "Mobile app: Android"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version shown in the store (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-android.yml"
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      KUDU_APP_URL: ${{ vars.KUDU_APP_URL }}
+      KUDU_APP_ID: ${{ vars.KUDU_APP_ID }}
+      KUDU_BUILD_NUMBER: ${{ github.run_number }}
+      KUDU_VERSION_NAME: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Firebase settings (push notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "google-services.json added: push notifications on."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON is not set, so this build has no push notifications."
+          fi
+
+      - name: Copy settings into the Android project
+        run: node scripts/write-app-url.mjs && npx cap sync android
+
+      - name: Test build (pull request)
+        if: github.event_name == 'pull_request'
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the ANDROID_UPLOAD_KEYSTORE_BASE64 secret first (docs/mobile-apps.md, step A3)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+
+      - name: Release build (signed)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: mobile/android
+        env:
+          KUDU_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.keystore
+          KUDU_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KUDU_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KUDU_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: Save the app files
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kudu-android-${{ inputs.version }}-build${{ github.run_number }}
+          path: |
+            mobile/android/app/build/outputs/bundle/release/*.aab
+            mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
