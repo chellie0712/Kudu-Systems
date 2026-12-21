@@ -6,7 +6,8 @@ import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { fmtDate, fmtDateTime, fmtTime, money } from "@/lib/format";
-import { deleteCustomer, setCustomerArchived } from "@/app/actions/customers";
+import { setCustomerArchived } from "@/app/actions/customers";
+import { DeleteCustomerButton } from "@/components/DeleteCustomerButton";
 import { deleteEvent } from "@/app/actions/calendar";
 import { Empty, Flash, PageHeader, SectionTitle } from "@/components/ui";
 import { InvoiceTable, JobCardTable, QuotationTable } from "@/components/DocTables";
@@ -256,12 +257,7 @@ export default async function CustomerPage({
                 <button className="btn-outline w-full">{customer.archived ? "Restore customer" : "Archive customer"}</button>
               </form>
               {can(user, "customers.delete") && (
-                <form action={deleteCustomer}>
-                  <input type="hidden" name="id" value={id} />
-                  <ConfirmButton message={`Delete ${customer.name}? This cannot be undone.`} className="btn-danger w-full">
-                    Delete customer
-                  </ConfirmButton>
-                </form>
+                <DeleteCustomerButton id={id} name={customer.name} quotations={customer.quotations.length} jobCards={customer.jobCards.length} invoices={customer.invoices.length} />
               )}
             </div>
           </div>
