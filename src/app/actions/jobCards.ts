@@ -11,6 +11,8 @@ import { getSettings, nextNumber } from "@/lib/settings";
 import { contactForDoc } from "@/lib/contacts";
 import { logStatusChange } from "@/lib/statusLog";
 import { syncJobCardEvent } from "@/lib/jobCardCalendar";
+import { notifyUsers } from "@/lib/push";
+import { fmtDateTime } from "@/lib/format";
 import { applySignOff, signOffProblems } from "@/lib/signoff";
 import { invoiceFromJobCard } from "@/lib/conversions";
 import { deleteGoogleEvent } from "@/lib/google";
@@ -169,6 +171,15 @@ export async function saveJobCard(fd: FormData) {
       })),
     }),
   ]);
+
+  // Tell the technician on their phone when a job is newly given to them.
+  if (assignment.technicianId && assignment.technicianId !== user.id && assignment.technicianId !== before?.technicianId) {
+    const jc = await db.jobCard.findUnique({ where: { id: jcId }, select: { number: true, scheduledStart: true, customer: { select: { name: true } } } });
+    if (jc) {
+      const when = jc.scheduledStart ? `, ${fmtDateTime(jc.scheduledStart)}` : "";
+      await notifyUsers(db, [assignment.technicianId], { title: `New job ${jc.number}`, body: `${jc.customer.name}${when}`, url: `/job-cards/${jcId}` });
+    }
+  }
 
   const calendarError = await syncJobCardEvent(jcId);
   revalidatePath("/job-cards");
