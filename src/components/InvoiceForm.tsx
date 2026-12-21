@@ -12,12 +12,14 @@ export function InvoiceForm({
   jobCards,
   settings,
   customerId,
+  canAddCustomer = false,
 }: {
   invoice?: Invoice & { items: InvoiceItem[] };
   customers: CustomerWithContacts[];
   jobCards: (Pick<JobCard, "id" | "number" | "customerId">)[];
   settings: Settings;
   customerId?: string;
+  canAddCustomer?: boolean;
 }) {
   const inv = invoice;
   const today = new Date();
@@ -27,7 +29,7 @@ export function InvoiceForm({
       <section>
         <SectionTitle>Invoice</SectionTitle>
         <div className="grid gap-4 md:grid-cols-3">
-          <CustomerContactPicker customers={customers} customerId={inv?.customerId ?? customerId ?? ""} contactId={inv?.contactId} />
+          <CustomerContactPicker canAddCustomer={canAddCustomer} customers={customers} customerId={inv?.customerId ?? customerId ?? ""} contactId={inv?.contactId} />
           <Field label="Status">
             <select name="status" className="input" defaultValue={inv?.status ?? "DRAFT"}>
               <option value="DRAFT">Draft</option>

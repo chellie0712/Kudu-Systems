@@ -1,4 +1,5 @@
 import { requirePermission } from "@/auth";
+import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
@@ -12,7 +13,7 @@ export const metadata = { title: "New job card" };
 
 export default async function NewJobCardPage({ searchParams }: { searchParams: Promise<{ customerId?: string }> }) {
   const db = await tenantDb();
-  await requirePermission("jobcards.create");
+  const user = await requirePermission("jobcards.create");
   const { customerId } = await searchParams;
   const settings = await getSettings();
   const [customers, products, people, extras] = await Promise.all([
@@ -30,6 +31,7 @@ export default async function NewJobCardPage({ searchParams }: { searchParams: P
         back={c ? { href: `/customers/${c.id}?tab=jobcards`, label: c.name } : { href: "/job-cards", label: "Job Cards" }}
       />
       <JobCardForm
+        canAddCustomer={can(user, "customers.edit")}
         customers={customers}
         products={products}
         settings={settings}

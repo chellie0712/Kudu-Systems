@@ -1,4 +1,5 @@
 import { requirePermission } from "@/auth";
+import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
@@ -9,7 +10,7 @@ export const metadata = { title: "New invoice" };
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ customerId?: string }> }) {
   const db = await tenantDb();
-  await requirePermission("invoices.edit");
+  const user = await requirePermission("invoices.edit");
   const { customerId } = await searchParams;
   const [customers, jobCards, settings] = await Promise.all([
     customersForPicker(db, { archived: false }),
@@ -27,7 +28,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         title="New invoice"
         back={customerId ? { href: `/customers/${customerId}?tab=invoices`, label: "Customer" } : { href: "/invoices", label: "Invoices" }}
       />
-      <InvoiceForm customers={customers} jobCards={jobCards} settings={settings} customerId={customerId} />
+      <InvoiceForm canAddCustomer={can(user, "customers.edit")} customers={customers} jobCards={jobCards} settings={settings} customerId={customerId} />
     </div>
   );
 }
