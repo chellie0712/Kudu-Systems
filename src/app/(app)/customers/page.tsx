@@ -4,17 +4,20 @@ import { tenantDb } from "@/lib/db";
 import { customerBranchWhere } from "@/lib/branch";
 import { can } from "@/lib/permissions";
 import { Empty, Flash, PageHeader } from "@/components/ui";
+import { deleteCustomers } from "@/app/actions/customers";
+import { BULK_FORM_ID, BulkDeleteBar, SelectAll } from "@/components/CustomerBulkDelete";
 
 export const metadata = { title: "Customers" };
 
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; archived?: string; msg?: string }>;
+  searchParams: Promise<{ q?: string; archived?: string; msg?: string; err?: string }>;
 }) {
   const user = await requirePermission("customers.view");
   const db = await tenantDb();
-  const { q = "", archived, msg } = await searchParams;
+  const { q = "", archived, msg, err } = await searchParams;
+  const canDelete = can(user, "customers.delete");
   const showArchived = archived === "1";
   const customers = await db.customer.findMany({
     where: {
@@ -57,6 +60,12 @@ export default async function CustomersPage({
         }
       />
       <Flash message={msg} />
+      <Flash message={err} tone="error" />
+      {canDelete && (
+        <form id={BULK_FORM_ID} action={deleteCustomers}>
+          <input type="hidden" name="returnTo" value={`/customers?${new URLSearchParams({ ...(q ? { q } : {}), ...(showArchived ? { archived: "1" } : {}) })}`} />
+        </form>
+      )}
       <form className="mb-4 flex flex-wrap gap-2">
         <input name="q" defaultValue={q} placeholder="Search name, contact, email, phone, address…" className="input max-w-md" />
         {showArchived && <input type="hidden" name="archived" value="1" />}
@@ -65,6 +74,7 @@ export default async function CustomersPage({
           {showArchived ? "Show active" : "Show archived"}
         </Link>
       </form>
+      {canDelete && customers.length > 0 && <BulkDeleteBar total={customers.length} />}
       <div className="card overflow-x-auto">
         {customers.length === 0 ? (
           <Empty>No customers found.</Empty>
@@ -72,6 +82,7 @@ export default async function CustomersPage({
           <table className="table">
             <thead>
               <tr>
+                {canDelete && <th className="w-8"><SelectAll /></th>}
                 <th>Name</th>
                 <th>Contact</th>
                 <th>Phone</th>
@@ -84,6 +95,11 @@ export default async function CustomersPage({
             <tbody>
               {customers.map((c) => (
                 <tr key={c.id}>
+                  {canDelete && (
+                    <td>
+                      <input type="checkbox" form={BULK_FORM_ID} name="ids" value={c.id} aria-label={`Select ${c.name}`} className="h-4 w-4 accent-kudu-600" />
+                    </td>
+                  )}
                   <td>
                     <Link href={`/customers/${c.id}`} className="font-semibold text-charcoal-800 hover:text-kudu-600">
                       {c.name}
