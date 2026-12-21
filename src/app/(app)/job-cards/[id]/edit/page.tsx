@@ -40,7 +40,7 @@ export default async function EditJobCardPage({
     <div>
       <PageHeader title={`Edit ${jobCard.number}`} back={{ href: `/job-cards/${id}`, label: jobCard.number }} />
       <Flash message={msg} />
-      <JobCardForm jobCard={jobCard} customers={customers} products={products} settings={settings} assignees={people} canAssign={canAssign} {...extras} />
+      <JobCardForm jobCard={jobCard} canAddCustomer={can(user, "customers.edit")} customers={customers} products={products} settings={settings} assignees={people} canAssign={canAssign} {...extras} />
     </div>
   );
 }

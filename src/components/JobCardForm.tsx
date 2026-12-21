@@ -23,6 +23,7 @@ export function JobCardForm({
   defaults,
   assignees = [],
   canAssign = true,
+  canAddCustomer = false,
   statuses = [],
   templates = [],
   checklists = [],
@@ -36,6 +37,7 @@ export function JobCardForm({
   assignees?: Assignee[];
   /** False for technicians: who, for whom, when and what are set by the office and shown read-only. */
   canAssign?: boolean;
+  canAddCustomer?: boolean;
   /** Active custom statuses, plus the job card's current one. */
   statuses?: Pick<JobStatus, "id" | "name" | "stage">[];
   /** Checklist templates that can be added; auto ones are added to new job cards. */
@@ -106,6 +108,7 @@ export function JobCardForm({
       <NumberedSection n={2} title="CLIENT DETAILS">
         <div className="grid gap-4 sm:grid-cols-2">
           <CustomerContactPicker
+            canAddCustomer={canAddCustomer}
             customers={customers}
             customerId={j?.customerId ?? defaults?.customerId ?? ""}
             contactId={j ? j.contactId : defaults?.contactId}

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/auth";
+import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
@@ -13,7 +14,7 @@ export default async function EditInvoicePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ msg?: string }>;
 }) {
-  await requirePermission("invoices.edit");
+  const user = await requirePermission("invoices.edit");
   const db = await tenantDb();
   const { id } = await params;
   const { msg } = await searchParams;
@@ -28,7 +29,7 @@ export default async function EditInvoicePage({
     <div>
       <PageHeader title={`Edit ${invoice.number}`} back={{ href: `/invoices/${id}`, label: invoice.number }} />
       <Flash message={msg} />
-      <InvoiceForm invoice={invoice} customers={customers} jobCards={jobCards} settings={settings} />
+      <InvoiceForm canAddCustomer={can(user, "customers.edit")} invoice={invoice} customers={customers} jobCards={jobCards} settings={settings} />
     </div>
   );
 }

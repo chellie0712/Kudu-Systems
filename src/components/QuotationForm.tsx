@@ -11,11 +11,13 @@ export function QuotationForm({
   customers,
   settings,
   customerId,
+  canAddCustomer = false,
 }: {
   quotation?: Quotation & { items: QuotationItem[] };
   customers: CustomerWithContacts[];
   settings: Settings;
   customerId?: string;
+  canAddCustomer?: boolean;
 }) {
   const q = quotation;
   const today = new Date();
@@ -25,7 +27,7 @@ export function QuotationForm({
       <section>
         <SectionTitle>Quotation</SectionTitle>
         <div className="grid gap-4 md:grid-cols-3">
-          <CustomerContactPicker customers={customers} customerId={q?.customerId ?? customerId ?? ""} contactId={q?.contactId} />
+          <CustomerContactPicker canAddCustomer={canAddCustomer} customers={customers} customerId={q?.customerId ?? customerId ?? ""} contactId={q?.contactId} />
           <Field label="Status">
             <select name="status" className="input" defaultValue={q?.status ?? "DRAFT"}>
               {["DRAFT", "SENT", "ACCEPTED", "DECLINED", "EXPIRED"].map((s) => (
