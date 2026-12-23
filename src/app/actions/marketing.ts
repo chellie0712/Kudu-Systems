@@ -120,7 +120,12 @@ export async function saveExpense(fd: FormData) {
     description: str(fd, "description").slice(0, 500),
     supplier: str(fd, "supplier").slice(0, 200),
     amount: Math.max(0, toCents(str(fd, "amount"))),
+    vatAmount: Math.max(0, toCents(str(fd, "vatAmount"))),
+    accountId: str(fd, "accountId") || null,
+    paidFromId: str(fd, "paidFromId") || null,
   };
+  if (data.accountId && !(await db.ledgerAccount.findFirst({ where: { id: data.accountId, type: "EXPENSE" } }))) data.accountId = null;
+  if (data.paidFromId && !(await db.ledgerAccount.findFirst({ where: { id: data.paidFromId, isBank: true } }))) data.paidFromId = null;
   if (!date || !data.category || !data.amount) redirect(withMsg(back, "err", "An expense needs a date, a category and an amount."));
   if (id) await db.expense.update({ where: { id }, data });
   else await db.expense.create({ data: { ...data, createdBy: user.name || user.email } });

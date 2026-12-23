@@ -24,13 +24,15 @@ export default async function ExpensesPage({
   const sp = await searchParams;
   const p = periodFrom({ ...sp, preset: sp.preset ?? (sp.from ? undefined : "month") });
   const inRange = { gte: p.from, lt: p.to };
-  const [settings, expenses, adSpend, editing, knownCategories] = await Promise.all([
+  const [settings, expenses, adSpend, editing, knownCategories, ledgerAccounts] = await Promise.all([
     getSettings(),
     db.expense.findMany({ where: { date: inRange, status: "APPROVED" }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     db.adSpend.findMany({ where: { date: inRange, channel: { not: GOOGLE_ADS } }, orderBy: { date: "desc" } }),
     sp.edit ? db.expense.findUnique({ where: { id: sp.edit } }) : null,
     db.expense.groupBy({ by: ["category"] }),
+    db.ledgerAccount.findMany({ where: { active: true, OR: [{ type: "EXPENSE" }, { isBank: true }] }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, type: true, isBank: true } }),
   ]);
+  const books = Boolean(settings.ledgerStartDate) && ledgerAccounts.length > 0;
   const m = (c: number) => money(c, settings.currencySymbol);
   const qs = `from=${p.fromInput}&to=${p.toInput}`;
   const back = `/expenses?${qs}`;
@@ -68,7 +70,24 @@ export default async function ExpensesPage({
           </Field>
           <Field label="Description" className="lg:col-span-2"><input name="description" className="input" defaultValue={editing?.description} /></Field>
           <Field label="Amount excl. VAT *"><input name="amount" inputMode="decimal" required className="input" defaultValue={editing ? centsToInput(editing.amount) : ""} placeholder="0.00" /></Field>
+          <Field label="VAT on the tax invoice"><input name="vatAmount" inputMode="decimal" className="input" defaultValue={editing?.vatAmount ? centsToInput(editing.vatAmount) : ""} placeholder="0.00" /></Field>
           <Field label="Supplier" className="lg:col-span-2"><input name="supplier" className="input" defaultValue={editing?.supplier} /></Field>
+          {books && !editing?.claimantId && (
+            <>
+              <Field label="Account in the books">
+                <select name="accountId" className="input" defaultValue={editing?.accountId ?? ""}>
+                  <option value="">From the category</option>
+                  {ledgerAccounts.filter((a) => a.type === "EXPENSE").map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Paid from">
+                <select name="paidFromId" className="input" defaultValue={editing?.paidFromId ?? ""}>
+                  <option value="">Main bank account</option>
+                  {ledgerAccounts.filter((a) => a.isBank).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                </select>
+              </Field>
+            </>
+          )}
         </div>
         <datalist id="expense-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
         <div className="mt-3 flex gap-2">

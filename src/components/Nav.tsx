@@ -27,6 +27,7 @@ const items: { href: string; label: string; icon: string; permission?: Permissio
   { permission: "reports.view", href: "/monitor", label: "Process monitor", icon: "M3 12h4l3-8 4 16 3-8h4" },
   { permission: "reports.view", href: "/marketing", label: "Marketing", icon: "M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zm13-3a5 5 0 010 8m3-11a9 9 0 010 14" },
   { permission: "campaigns.edit", href: "/marketing/email", label: "Email campaigns", icon: "M3 7l9 6 9-6M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z" },
+  { permission: "ledger.view", href: "/accounting", label: "Accounting", icon: "M4 4h16v16H4zM4 9h16M9 9v11M14 13h3M14 16h3" },
   { permission: "expenses.manage", href: "/expenses", label: "Expenses", icon: "M12 8c-2 0-3 .9-3 2s1 1.7 3 2 3 .9 3 2-1 2-3 2m0-8c1.1 0 2.1.4 2.6 1M12 8V6m0 10v2m0-2c-1.1 0-2.1-.4-2.6-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" },
   { permission: "inventory.view", href: "/inventory", label: "Inventory", icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" },
   { permission: "purchases.view", href: "/purchase-orders", label: "Purchase orders", icon: "M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" },
