@@ -426,6 +426,18 @@ Pastel Partner / Evolution: Settings → Accounting gives three downloads (custo
 
 Logins, tokens and API keys are stored encrypted with `AUTH_SECRET` in the company's own database (`AccountingLink`). Code: `src/lib/accounting/` (one adapter per package behind `types.ts`, the shared engine in `sync.ts`).
 
+## Accounting (general ledger)
+
+Kudu keeps the company's own books under **Accounting** (Admin; custom roles can get "See the books", "Post manual journals" and "Set up the books").
+
+- **Setup:** pick the date the books start and the financial year-end month (February by default). The first save adds a South African chart of accounts (1000s assets … 6000s expenses), which can be renamed and extended.
+- **Automatic postings:** from the start date, sent/paid invoices (debtors, sales split into services and products, discount, VAT output), payments (bank, or cash on hand when the method says cash), approved expenses (expense account from the category or picked, VAT input, paid from a bank/cash account) and staff claims (claims payable, then bank when paid back) are posted. Drafts and cancelled invoices are not.
+- **How changes post:** posted journals are permanent; a database trigger refuses any UPDATE or DELETE. When a document changes or is deleted, Kudu posts the difference (an adjustment or reversal). This runs whenever an Accounting page opens, or with **Post latest changes**.
+- **Lock a period:** after a VAT return or year-end, lock the books up to that date. Corrections to documents in a locked period are posted on the first open day.
+- **Manual and opening-balance journals:** balanced lines only; a manual journal can be reversed, never edited.
+- **Pages:** overview with bank, debtors, VAT owed and profit for the financial year, plus a trial balance at any date; chart of accounts; each account's transactions with a running balance; journal list and detail.
+- **SARS:** SARS does not certify accounting software. The books keep the records the Tax Administration Act (s29) and VAT Act (s20) ask for; returns are still filed on eFiling.
+
 ## Branches
 
 Optional; nothing changes until you add one in **Settings → Branches** (name, address, phone, email). Then:

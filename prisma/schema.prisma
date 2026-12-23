@@ -190,6 +190,11 @@ model Settings {
   // AI copilot (src/lib/ai): needs ANTHROPIC_API_KEY on the server
   aiEnabled                Boolean @default(true)
   aiDailyLimit             Int     @default(60) // questions per person per day; 0 = no limit
+  // Accounting (src/lib/ledger)
+  ledgerStartDate          DateTime? // the books start here; invoices, payments and expenses from this day are posted. null = not set up
+  ledgerYearEndMonth       Int     @default(2) // month the financial year ends (1-12); February is usual in South Africa
+  ledgerLockedUntil        DateTime? // nothing may be posted on or before this day (a closed VAT period or year)
+  nextJournalNo            Int     @default(1)
   warrantyCovers     String  @default("General Pest Control\nTermites / WDI\nRodents\nFumigation\nOther") // one option per line
   warrantyTerms      String  @default("Covers re-treatment of the pest species and areas listed above, if activity recurs under normal conditions; a follow-up fee is applicable.\nExcludes new infestations by a different pest, and conditions beyond our control (alterations, water damage, etc.).\nNotify us in writing within 14 days of any recurring activity to remain covered under this warranty.\nVoid if unauthorised pest control products or other contractors are used in the treated area.\nReasonable access must be given for re-treatment visits; failure to do so may void cover for that area.\nNon-transferable — applies only to the client and property named above.") // one term per line
 }
@@ -896,6 +901,11 @@ model Expense {
   description String   @default("")
   supplier    String   @default("")
   amount      Int // cents excl. VAT
+  vatAmount   Int      @default(0) // input VAT on the supplier's tax invoice (office expenses; claims use totalPaid - amount)
+  accountId   String? // the expense account in the books; null = from the category
+  account     LedgerAccount? @relation("ExpenseAccount", fields: [accountId], references: [id], onDelete: SetNull)
+  paidFromId  String? // the bank or cash account it was paid from; null = the main bank account
+  paidFrom    LedgerAccount? @relation("ExpensePaidFrom", fields: [paidFromId], references: [id], onDelete: SetNull)
   createdBy   String   @default("")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -916,6 +926,72 @@ model Expense {
   @@index([date])
   @@index([status])
   @@index([claimantId])
+}
+
+// ---------- Accounting (general ledger) ----------
+
+enum LedgerType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+/// An account in the chart of accounts. `system` marks the accounts the automatic postings use
+/// (debtors, VAT, sales...); those can be renamed but not deleted or switched off.
+model LedgerAccount {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  name        String
+  type        LedgerType
+  system      String?    @unique // AR, AP, VAT_OUTPUT, VAT_INPUT, SALES_SERVICES, SALES_PRODUCTS, DISCOUNT, BANK, CASH, CLAIMS, RETAINED, OPENING, GENERAL_EXPENSE
+  isBank      Boolean    @default(false) // money accounts: bank and cash (payments and expenses are paid from/into these)
+  category    String     @default("") // expense category it takes (one per line), for expenses without an account picked
+  description String     @default("")
+  active      Boolean    @default(true)
+  lines       JournalLine[]
+  expenses    Expense[]  @relation("ExpenseAccount")
+  paidExpenses Expense[] @relation("ExpensePaidFrom")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+/// A posted journal. Never changed or deleted once posted: corrections are new entries
+/// (a reversal, or an adjustment when the document behind it changes).
+model JournalEntry {
+  id          String   @id @default(cuid())
+  number      String   @unique // JNL-0001
+  date        DateTime
+  memo        String   @default("")
+  source      String   // MANUAL, OPENING, INVOICE, PAYMENT, EXPENSE, CLAIM_PAID, REVERSAL
+  sourceId    String?  // the invoice, payment or expense it comes from
+  sourceRef   String   @default("") // e.g. the invoice number, kept after the document is deleted
+  reversesId  String?  @unique
+  reverses    JournalEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy  JournalEntry? @relation("Reversal")
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+  lines       JournalLine[]
+
+  @@index([date])
+  @@index([source, sourceId])
+}
+
+model JournalLine {
+  id          String       @id @default(cuid())
+  entryId     String
+  entry       JournalEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  accountId   String
+  account     LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  debit       Int          @default(0) // cents
+  credit      Int          @default(0) // cents
+  description String       @default("")
+  customerId  String?      // for debtors lines
+  sortOrder   Int          @default(0)
+
+  @@index([accountId])
+  @@index([entryId])
 }
 
 // ---------- Purchase orders ----------
