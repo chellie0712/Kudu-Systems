@@ -440,8 +440,8 @@ Optional; nothing changes until you add one in **Settings → Branches** (name, 
 
 The Inventory is also the price list. Each item is a **Product** (stock is counted in the warehouse and vans) or a **Service** (sold, never stocked; listed under Services on the Inventory page).
 
-- On a quotation or invoice line, start typing in Description: matching products and services drop down (name or code). Pick one with the mouse or arrow keys and Enter; the description, unit and sell price are filled in and the line is linked to the item (shown under the line, ✕ to unlink). You can still change the wording, quantity or price on that line.
-- A line you type yourself shows **+ Save to inventory**: choose Service or Product, check the unit and prices, and it is added to the Inventory and linked. If an item with that name already exists, the line is linked to it instead of making a duplicate. Needs "Add items, receive, transfer and count stock".
+- Each quotation and invoice line has an **Item** drop-down, as in Sage One: click it for the list of products and services (with type and price), type to narrow it, pick with the mouse or arrow keys and Enter. The description, unit and sell price are filled in and stay editable. "No item" unlinks a line; a line without an item is free text.
+- **+ Add a new item** at the top of the drop-down: choose Service or Product, check the unit and prices, and it is added to the Inventory and put on the line. If an item with that name already exists, the line is linked to it instead of making a duplicate. Needs "Add items, receive, transfer and count stock".
 - The link is kept when an invoice is made from a quotation or a job card, and when materials used on a job card are added to its invoice.
 - Linking does not move stock: stock still comes off when it is booked as used on the job card.
 - CSV import (Products and services) accepts a "Product or service" column.

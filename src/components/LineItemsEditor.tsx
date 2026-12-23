@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CatalogItem } from "@/lib/catalog";
 import { quickAddStockItem } from "@/app/actions/inventory";
 
 type Row = { description: string; quantity: string; unit: string; unitPrice: string; stockItemId: string | null };
 
 const blank: Row = { description: "", quantity: "1", unit: "", unitPrice: "", stockItemId: null };
-const MAX_MATCHES = 8;
+const MAX_MATCHES = 300;
 
 /** Inventory items whose name or code contain every word typed. */
 function matchesFor(catalog: CatalogItem[], text: string): CatalogItem[] {
@@ -48,6 +48,22 @@ export function LineItemsEditor({
   const [catalog, setCatalog] = useState(initialCatalog);
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [hi, setHi] = useState(0);
+  const [q, setQ] = useState("");
+  // The list is placed on the page (not inside the scrolling table) so it is never cut off.
+  const [panelAt, setPanelAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  useEffect(() => {
+    if (openRow === null) return;
+    const close = (e: Event) => {
+      if (e.target instanceof Node && document.getElementById("item-picker-panel")?.contains(e.target)) return;
+      setOpenRow(null);
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [openRow]);
   const [adding, setAdding] = useState<{ row: number; name: string; kind: "PRODUCT" | "SERVICE"; sku: string; unit: string; sellPrice: string; costPrice: string; busy: boolean; error: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [rows, setRows] = useState<Row[]>(
@@ -103,7 +119,7 @@ export function LineItemsEditor({
       const r = await quickAddStockItem({ name: adding.name, kind: adding.kind, sku: adding.sku, unit: adding.unit, sellPrice: cents(adding.sellPrice), costPrice: cents(adding.costPrice) });
       if (!r.ok) return setAdding({ ...adding, busy: false, error: r.error });
       if (!r.existing) setCatalog((c) => [...c, r.item].sort((a, b) => a.name.localeCompare(b.name)));
-      setRows((rs) => rs.map((row, i) => (i === adding.row ? { ...row, stockItemId: r.item.id } : row)));
+      setRows((rs) => rs.map((row, i) => (i === adding.row ? { ...row, description: row.description.trim() ? row.description : r.item.name, unit: row.unit || r.item.unit, unitPrice: row.unitPrice || (r.item.sellPrice / 100).toFixed(2), stockItemId: r.item.id } : row)));
       setNotice(r.existing ? `“${r.item.name}” is already in the inventory, so this line is now linked to it.` : `“${r.item.name}” was added to the inventory as a ${r.item.kind === "SERVICE" ? "service" : "product"}.`);
       setAdding(null);
     } catch {
@@ -115,10 +131,11 @@ export function LineItemsEditor({
     <div>
       <input type="hidden" name="items" value={JSON.stringify(payload)} />
       <div className="overflow-x-auto">
-        <table className="table min-w-[640px]">
+        <table className="table min-w-[900px]">
           <thead>
             <tr>
-              <th className="w-[46%]">Description</th>
+              <th className="w-[20%]">Item</th>
+              <th className="w-[26%]">Description</th>
               <th className="w-20">Qty</th>
               <th className="w-24">Unit</th>
               <th className="w-32">Unit price (excl.)</th>
@@ -129,60 +146,98 @@ export function LineItemsEditor({
           <tbody>
             {rows.map((row, i) => (
               <tr key={i}>
-                <td className="relative">
+                <td className="align-top">
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={openRow === i}
+                    aria-label={`Line ${i + 1} item`}
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const below = window.innerHeight - r.bottom;
+                      setPanelAt(below < 360 && r.top > below ? { left: r.left, bottom: window.innerHeight - r.top + 4 } : { left: r.left, top: r.bottom + 4 });
+                      setOpenRow(openRow === i ? null : i);
+                      setQ("");
+                      setHi(0);
+                    }}
+                    className={`input flex min-h-[38px] items-center justify-between gap-2 text-left ${row.stockItemId ? "" : "text-charcoal-400"}`}
+                  >
+                    <span className="truncate">{row.stockItemId ? (byId.get(row.stockItemId)?.name ?? "Linked item") : "Select item"}</span>
+                    <span aria-hidden className="text-xs text-charcoal-500">▾</span>
+                  </button>
+                  {openRow === i && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setOpenRow(null)} />
+                      <div id="item-picker-panel" className="fixed z-20 w-[min(28rem,calc(100vw-1rem))] rounded-md border border-charcoal-200 bg-white text-sm shadow-xl" style={{ left: Math.max(8, Math.min(panelAt?.left ?? 8, window.innerWidth - 456)), top: panelAt?.top, bottom: panelAt?.bottom }}>
+                        <div className="border-b border-charcoal-100 p-2">
+                          <input
+                            autoFocus
+                            className="input py-1.5"
+                            placeholder="Search products and services…"
+                            aria-label="Search items"
+                            value={q}
+                            onChange={(e) => { setQ(e.target.value); setHi(0); }}
+                            onKeyDown={(e) => {
+                              const list = matchesFor(catalog, q);
+                              if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(list.length - 1, h + 1)); }
+                              else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+                              else if (e.key === "Enter") { e.preventDefault(); if (list[hi]) pick(i, list[hi]); }
+                              else if (e.key === "Escape") { e.preventDefault(); setOpenRow(null); }
+                            }}
+                          />
+                        </div>
+                        <ul role="listbox" aria-label="Products and services" className="max-h-72 overflow-y-auto py-1">
+                          {canAddToCatalog && (
+                            <li>
+                              <button
+                                type="button"
+                                className="w-full px-3 py-1.5 text-left font-medium text-kudu-700 hover:bg-kudu-50"
+                                onClick={() => { setOpenRow(null); setAdding({ row: i, name: (q || row.description).trim().split("\n")[0].slice(0, 200), kind: "SERVICE", sku: "", unit: row.unit, sellPrice: row.unitPrice, costPrice: "", busy: false, error: "" }); }}
+                              >
+                                + Add a new item
+                              </button>
+                            </li>
+                          )}
+                          {row.stockItemId && (
+                            <li>
+                              <button type="button" className="w-full px-3 py-1.5 text-left text-charcoal-600 hover:bg-charcoal-50" onClick={() => { setRows((r) => r.map((x, j) => (j === i ? { ...x, stockItemId: null } : x))); setOpenRow(null); }}>
+                                No item (keep my own description)
+                              </button>
+                            </li>
+                          )}
+                          {matchesFor(catalog, q).map((c, k) => (
+                            <li key={c.id} role="option" aria-selected={k === hi}>
+                              <button
+                                type="button"
+                                onClick={() => pick(i, c)}
+                                onMouseEnter={() => setHi(k)}
+                                className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${k === hi ? "bg-kudu-50" : ""} ${c.id === row.stockItemId ? "font-semibold" : ""}`}
+                              >
+                                <span className="min-w-0 truncate">
+                                  {c.name}
+                                  <span className="ml-2 text-xs font-normal text-charcoal-400">{[c.kind === "SERVICE" ? "Service" : "Product", c.sku].filter(Boolean).join(" · ")}</span>
+                                </span>
+                                <span className="shrink-0 text-xs tabular-nums text-charcoal-600">{fmt(c.sellPrice, symbol)}{c.unit && c.unit !== "each" ? ` / ${c.unit}` : ""}</span>
+                              </button>
+                            </li>
+                          ))}
+                          {matchesFor(catalog, q).length === 0 && (
+                            <li className="px-3 py-2 text-charcoal-500">{catalog.length ? "No matching items." : "No products or services in the inventory yet."}</li>
+                          )}
+                        </ul>
+                      </div>
+                    </>
+                  )}
+                </td>
+                <td className="align-top">
                   <textarea
                     className="input min-h-[38px]"
                     rows={1}
                     value={row.description}
-                    placeholder={catalog.length ? "Type to find a product or service, or describe it" : "Service or product"}
+                    placeholder="Description"
                     aria-label={`Line ${i + 1} description`}
-                    aria-autocomplete="list"
-                    onFocus={() => { setOpenRow(i); setHi(0); }}
-                    onBlur={() => setTimeout(() => setOpenRow((o) => (o === i ? null : o)), 150)}
-                    onChange={(e) => { update(i, "description", e.target.value); setOpenRow(i); setHi(0); }}
-                    onKeyDown={(e) => {
-                      const list = openRow === i ? matchesFor(catalog, row.description) : [];
-                      if (!list.length) return;
-                      if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(list.length - 1, h + 1)); }
-                      else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
-                      else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); pick(i, list[Math.min(hi, list.length - 1)]); }
-                      else if (e.key === "Escape") setOpenRow(null);
-                    }}
+                    onChange={(e) => update(i, "description", e.target.value)}
                   />
-                  {openRow === i && !row.stockItemId && matchesFor(catalog, row.description).length > 0 && (
-                    <ul role="listbox" aria-label="Inventory items" className="absolute inset-x-3 top-full z-20 -mt-1 max-h-72 overflow-y-auto rounded-md border border-charcoal-200 bg-white py-1 text-sm shadow-lg">
-                      {matchesFor(catalog, row.description).map((c, k) => (
-                        <li key={c.id} role="option" aria-selected={k === hi}>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => { e.preventDefault(); pick(i, c); }}
-                            onMouseEnter={() => setHi(k)}
-                            className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${k === hi ? "bg-kudu-50" : ""}`}
-                          >
-                            <span className="min-w-0 truncate">
-                              {c.name}
-                              <span className="ml-2 text-xs text-charcoal-400">{[c.kind === "SERVICE" ? "Service" : "Product", c.sku].filter(Boolean).join(" · ")}</span>
-                            </span>
-                            <span className="shrink-0 text-xs tabular-nums text-charcoal-600">{fmt(c.sellPrice, symbol)}{c.unit && c.unit !== "each" ? ` / ${c.unit}` : ""}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {row.stockItemId ? (
-                    <div className="mt-1 flex items-center gap-1 text-xs text-charcoal-500">
-                      <span className="rounded bg-charcoal-100 px-1.5 py-0.5">Inventory: {byId.get(row.stockItemId)?.name ?? "linked item"}</span>
-                      <button type="button" className="px-1 text-charcoal-400 hover:text-kudu-700" title="Unlink from the inventory item" aria-label="Unlink from the inventory item" onClick={() => setRows((r) => r.map((x, j) => (j === i ? { ...x, stockItemId: null } : x)))}>✕</button>
-                    </div>
-                  ) : canAddToCatalog && row.description.trim() ? (
-                    <button
-                      type="button"
-                      className="mt-1 text-xs font-medium text-kudu-700 hover:underline"
-                      onClick={() => setAdding({ row: i, name: row.description.trim().split("\n")[0].slice(0, 200), kind: "SERVICE", sku: "", unit: row.unit, sellPrice: row.unitPrice, costPrice: "", busy: false, error: "" })}
-                    >
-                      + Save to inventory
-                    </button>
-                  ) : null}
                 </td>
                 <td>
                   <input className="input" inputMode="decimal" value={row.quantity} onChange={(e) => update(i, "quantity", e.target.value)} />
