@@ -15,6 +15,7 @@ import { TimeSection } from "@/components/TimeSection";
 import { StockSection } from "@/components/StockSection";
 import { CUSTOM_PREFIX } from "@/lib/jobStatus";
 import { ConfirmButton, PrintButton } from "@/components/ConfirmButton";
+import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { isOpen } from "@/lib/queries";
 import { JobCardSheet } from "@/components/JobCardSheet";
 import { JobAssetsSection } from "@/components/Assets";
@@ -110,6 +111,7 @@ export default async function JobCardPage({
               </form>
             )}
             <PrintButton />
+            <DownloadPdfButton path={`/job-cards/${j.id}`} name={j.number} />
           </>
         }
       />

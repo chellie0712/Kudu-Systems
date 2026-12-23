@@ -8,6 +8,7 @@ import { respondToQuotation } from "@/app/actions/portal";
 import { QuotationSheet } from "@/components/DocSheets";
 import { PortalBack, PortalNotice, QuoteBadge } from "@/components/Portal";
 import { PrintButton } from "@/components/ConfirmButton";
+import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 
 export const metadata = { title: "Quotation" };
 
@@ -31,7 +32,10 @@ export default async function PortalQuotation({ params, searchParams }: { params
       <PortalBack href="/portal/quotations" label="Quotations" />
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-3 text-2xl font-bold">Quotation {q.number} <QuoteBadge status={q.status} /></h1>
-        <PrintButton />
+        <span className="flex gap-2">
+          <PrintButton />
+          <DownloadPdfButton path={`/portal/quotations/${q.id}`} name={q.number} />
+        </span>
       </div>
       <PortalNotice msg={msg} err={err} />
 

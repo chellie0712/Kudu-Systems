@@ -162,7 +162,7 @@ Settings → **Approvals** (0 as an amount means "all"):
 
 ### Purchase orders
 
-**Purchase orders** (menu, office and admins): order from a supplier with lines picked from your stock items (price defaults to the item's cost price) or typed in for things you don't stock, VAT and a delivery location. Numbers are `PO-0001` (prefix in Settings → Approvals). Draft → submit for approval → approved → **Mark as ordered** → **Book in a delivery**: enter how many of each line arrived and where they go; stock items are received into that location (same as Inventory → Receive, noted with the PO number) and the order's price becomes the item's cost price. Part deliveries are fine; the order shows Partly received until everything is in. The purchase order prints as a clean page to email or hand to the supplier (Print / Save PDF). Low-stock items on Inventory have an **Order more** link. A received order can't be deleted, only cancelled.
+**Purchase orders** (menu, office and admins): order from a supplier with lines picked from your stock items (price defaults to the item's cost price) or typed in for things you don't stock, VAT and a delivery location. Numbers are `PO-0001` (prefix in Settings → Approvals). Draft → submit for approval → approved → **Mark as ordered** → **Book in a delivery**: enter how many of each line arrived and where they go; stock items are received into that location (same as Inventory → Receive, noted with the PO number) and the order's price becomes the item's cost price. Part deliveries are fine; the order shows Partly received until everything is in. The purchase order prints as a clean page to email or hand to the supplier (Print). Low-stock items on Inventory have an **Order more** link. A received order can't be deleted, only cancelled.
 
 ### Leave
 
@@ -435,6 +435,15 @@ Optional; nothing changes until you add one in **Settings → Branches** (name, 
 - A branch's address, phone and email print on its customers' quotations, invoices and job cards in place of the company's, with "<branch> branch" under the company name.
 - Branches don't restrict access: anyone with access can switch to any branch. Technicians don't see the switcher (they only see their own jobs).
 - Deleting a branch keeps its customers and users; they just have no branch.
+
+## Print and Download PDF
+
+Quotations, job cards and invoices (and quotations and invoices in the customer portal) have two buttons:
+
+- **Print** opens the browser's print window.
+- **Download PDF** saves the document straight to the Downloads folder, named after its number (`QT-0001.pdf`, `JC-0001.pdf`, `INV-0001.pdf`). The server opens the same page in a headless Chrome and saves its print layout, so the PDF matches what Print gives. It takes 2 to 5 seconds (longer on the first one after a quiet spell).
+
+On Vercel the Chrome comes from the `@sparticuz/chromium` package; nothing to set up. Running Kudu elsewhere, set `CHROME_PATH` to a Chrome or Chromium binary if one isn't found in the usual places. Inside the mobile app the Download button is hidden; Print there opens the phone's share sheet, which can save a PDF.
 
 ## Calendar
 

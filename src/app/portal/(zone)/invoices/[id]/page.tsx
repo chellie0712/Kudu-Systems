@@ -7,6 +7,7 @@ import { isOverdueInvoice, portalInvoices } from "@/lib/portalData";
 import { InvoiceSheet } from "@/components/DocSheets";
 import { InvoiceBadge, PortalBack } from "@/components/Portal";
 import { PrintButton } from "@/components/ConfirmButton";
+import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { SectionTitle } from "@/components/ui";
 
 export const metadata = { title: "Invoice" };
@@ -31,7 +32,10 @@ export default async function PortalInvoice({ params }: { params: Promise<{ id: 
       <PortalBack href="/portal/invoices" label="Invoices" />
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-3 text-2xl font-bold">Invoice {inv.number} <InvoiceBadge status={inv.status} overdue={isOverdueInvoice(inv)} /></h1>
-        <PrintButton />
+        <span className="flex gap-2">
+          <PrintButton />
+          <DownloadPdfButton path={`/portal/invoices/${inv.id}`} name={inv.number} />
+        </span>
       </div>
       {balance > 0 && (
         <div className="no-print mb-4 rounded-md border border-charcoal-200 bg-white p-4 text-sm">

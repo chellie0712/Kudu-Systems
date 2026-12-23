@@ -20,6 +20,7 @@ import { ApprovalPanel } from "@/components/Approvals";
 import { Flash, PageHeader, StatusBadge } from "@/components/ui";
 import { QuotationSheet } from "@/components/DocSheets";
 import { ConfirmButton, PrintButton } from "@/components/ConfirmButton";
+import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 
 import { LinkedTasks } from "@/components/Tasks";
 import { LinkedDocuments } from "@/components/LinkedDocuments";
@@ -71,6 +72,7 @@ export default async function QuotationPage({
             </form>
             <Link href={`/quotations/${q.id}/edit`} className="btn-outline">Edit</Link>
             <PrintButton />
+            <DownloadPdfButton path={`/quotations/${q.id}`} name={q.number} />
           </>
         }
       />

@@ -97,6 +97,9 @@ body {
 /* Inside the Kudu mobile app (class set in the root layout). Android draws the app edge to edge,
    behind the status and navigation bars; the app injects their sizes as --safe-area-inset-*.
    (On iOS the app keeps the page clear of them itself, so these are 0 there.) */
+html.native-app .web-only {
+  display: none !important;
+}
 html.native-app {
   background: var(--color-charcoal-800);
 }
