@@ -44,6 +44,9 @@ export default async function PurchaseOrderPage({ params, searchParams }: { para
         actions={
           <>
             {edit && editable && <Link href={`/purchase-orders/${po.id}/edit`} className="btn-outline">Edit</Link>}
+            {can(user, "bills.edit") && ["ORDERED", "PARTLY_RECEIVED", "RECEIVED"].includes(po.status) && (
+              <Link href={`/accounting/bills/new?po=${po.id}`} className="btn-outline">Capture supplier bill</Link>
+            )}
             {edit && editable && maySend(approval) && (
               <form action={markPoOrdered}>
                 <input type="hidden" name="id" value={po.id} />

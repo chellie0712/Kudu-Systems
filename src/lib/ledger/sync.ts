@@ -13,11 +13,11 @@ import type { SystemKey } from "./chart";
 // Anything that would land on or before the lock date goes on the first open day instead.
 
 type Tx = Prisma.TransactionClient;
-export type DraftLine = { accountId: string; debit: number; credit: number; description?: string; customerId?: string | null };
+export type DraftLine = { accountId: string; debit: number; credit: number; description?: string; customerId?: string | null; supplierId?: string | null };
 
 type Desired = { source: string; sourceId: string; ref: string; memo: string; day: string; lines: DraftLine[] };
 
-const AUTO_SOURCES = ["INVOICE", "PAYMENT", "EXPENSE", "CLAIM_PAID"];
+export const AUTO_SOURCES = ["INVOICE", "PAYMENT", "EXPENSE", "CLAIM_PAID", "BILL", "SUPPLIER_PAYMENT"];
 const POSTED_STATUSES = ["SENT", "PARTIALLY_PAID", "PAID"] as const;
 
 /** Local midnight of a YYYY-MM-DD day, the date every journal is stored at. */
@@ -51,7 +51,7 @@ export async function postJournal(
       reversesId: e.reversesId ?? null,
       createdBy: e.createdBy,
       lines: {
-        create: lines.map((l, i) => ({ accountId: l.accountId, debit: l.debit, credit: l.credit, description: (l.description ?? "").slice(0, 300), customerId: l.customerId ?? null, sortOrder: i })),
+        create: lines.map((l, i) => ({ accountId: l.accountId, debit: l.debit, credit: l.credit, description: (l.description ?? "").slice(0, 300), customerId: l.customerId ?? null, supplierId: l.supplierId ?? null, sortOrder: i })),
       },
     },
   });
@@ -64,8 +64,8 @@ export async function systemAccounts(db: PrismaClient | Tx) {
 }
 
 /** Signed amount as a debit or credit line. */
-const signed = (accountId: string, amount: number, description: string, customerId?: string | null): DraftLine =>
-  amount >= 0 ? { accountId, debit: amount, credit: 0, description, customerId } : { accountId, debit: 0, credit: -amount, description, customerId };
+const signed = (accountId: string, amount: number, description: string, customerId?: string | null, supplierId?: string | null): DraftLine =>
+  amount >= 0 ? { accountId, debit: amount, credit: 0, description, customerId, supplierId } : { accountId, debit: 0, credit: -amount, description, customerId, supplierId };
 
 async function desiredPostings(tx: Tx, start: Date): Promise<Desired[]> {
   const sys = await systemAccounts(tx);
@@ -152,15 +152,44 @@ async function desiredPostings(tx: Tx, start: Date): Promise<Desired[]> {
       });
     }
   }
+  const bills = await tx.supplierBill.findMany({
+    where: { date: { gte: start } },
+    select: { id: true, number: true, isCredit: true, date: true, supplierId: true, total: true, supplier: { select: { name: true } }, lines: { select: { accountId: true, amount: true, vatAmount: true, description: true } } },
+  });
+  for (const b of bills) {
+    const sign = b.isCredit ? -1 : 1;
+    const label = `${b.isCredit ? "Credit note" : "Bill"} ${b.number} – ${b.supplier.name}`;
+    const vat = b.lines.reduce((s, l) => s + l.vatAmount, 0);
+    out.push({
+      source: "BILL", sourceId: b.id, ref: b.number, memo: label, day: dayKey(b.date),
+      lines: [
+        ...b.lines.map((l) => signed(l.accountId, sign * l.amount, l.description ? `${label}: ${l.description}` : label)),
+        signed(need("VAT_INPUT"), sign * vat, label),
+        signed(need("AP"), -sign * b.lines.reduce((s, l) => s + l.amount + l.vatAmount, 0), label, null, b.supplierId),
+      ],
+    });
+  }
+
+  const supplierPayments = await tx.supplierPayment.findMany({
+    where: { date: { gte: start } },
+    select: { id: true, date: true, amount: true, method: true, reference: true, paidFromId: true, supplierId: true, supplier: { select: { name: true } }, bill: { select: { number: true } } },
+  });
+  for (const p of supplierPayments) {
+    const label = `Paid ${p.supplier.name}${p.bill ? ` for ${p.bill.number}` : ""}${p.reference ? ` (${p.reference})` : ""}`;
+    out.push({
+      source: "SUPPLIER_PAYMENT", sourceId: p.id, ref: p.bill?.number ?? "", memo: label, day: dayKey(p.date),
+      lines: [signed(need("AP"), p.amount, label, null, p.supplierId), signed(p.paidFromId, -p.amount, `${p.method} ${label}`)],
+    });
+  }
   return out;
 }
 
-type NetMap = Map<string, { accountId: string; customerId: string | null; net: number; description: string }>;
-const lineKey = (accountId: string, customerId: string | null | undefined) => `${accountId}|${customerId ?? ""}`;
+type NetMap = Map<string, { accountId: string; customerId: string | null; supplierId: string | null; net: number; description: string }>;
+const lineKey = (accountId: string, customerId: string | null | undefined, supplierId: string | null | undefined) => `${accountId}|${customerId ?? ""}|${supplierId ?? ""}`;
 
-function addTo(map: NetMap, l: { accountId: string; customerId?: string | null; debit: number; credit: number; description?: string }, sign = 1) {
-  const k = lineKey(l.accountId, l.customerId);
-  const cur = map.get(k) ?? { accountId: l.accountId, customerId: l.customerId ?? null, net: 0, description: l.description ?? "" };
+function addTo(map: NetMap, l: { accountId: string; customerId?: string | null; supplierId?: string | null; debit: number; credit: number; description?: string }, sign = 1) {
+  const k = lineKey(l.accountId, l.customerId, l.supplierId);
+  const cur = map.get(k) ?? { accountId: l.accountId, customerId: l.customerId ?? null, supplierId: l.supplierId ?? null, net: 0, description: l.description ?? "" };
   cur.net += sign * (l.debit - l.credit);
   if (l.description) cur.description = l.description;
   map.set(k, cur);
@@ -186,7 +215,7 @@ export async function syncLedger(db: PrismaClient, by = "Automatic"): Promise<Sy
       const desired = await desiredPostings(tx, start);
       const posted = await tx.journalEntry.findMany({
         where: { source: { in: AUTO_SOURCES } },
-        select: { source: true, sourceId: true, sourceRef: true, memo: true, date: true, lines: { select: { accountId: true, customerId: true, debit: true, credit: true, description: true } } },
+        select: { source: true, sourceId: true, sourceRef: true, memo: true, date: true, lines: { select: { accountId: true, customerId: true, supplierId: true, debit: true, credit: true, description: true } } },
       });
 
       // source|id -> day -> net per account/customer
@@ -228,10 +257,10 @@ export async function syncLedger(db: PrismaClient, by = "Automatic"): Promise<Sy
           const eff = effective(day);
           let target = perDay.get(eff);
           if (!target) perDay.set(eff, (target = new Map()));
-          for (const v of m.values()) if (v.net !== 0) addTo(target, { accountId: v.accountId, customerId: v.customerId, debit: Math.max(0, v.net), credit: Math.max(0, -v.net), description: v.description });
+          for (const v of m.values()) if (v.net !== 0) addTo(target, { accountId: v.accountId, customerId: v.customerId, supplierId: v.supplierId, debit: Math.max(0, v.net), credit: Math.max(0, -v.net), description: v.description });
         }
         for (const [day, m] of [...perDay.entries()].sort()) {
-          const lines = [...m.values()].filter((v) => v.net !== 0).map((v) => signed(v.accountId, v.net, v.description, v.customerId));
+          const lines = [...m.values()].filter((v) => v.net !== 0).map((v) => signed(v.accountId, v.net, v.description, v.customerId, v.supplierId));
           if (!lines.length) continue;
           const memo = !isDesired ? `Reversal: ${s.memo} (deleted or cancelled)` : postedKeys.has(key) ? `Adjustment: ${s.memo} (changed)` : s.memo;
           await postJournal(tx, { day, memo, source, sourceId, sourceRef: s.ref, createdBy: by, lines });

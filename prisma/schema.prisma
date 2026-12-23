@@ -951,6 +951,9 @@ model LedgerAccount {
   description String     @default("")
   active      Boolean    @default(true)
   lines       JournalLine[]
+  billLines   SupplierBillLine[]
+  supplierPayments SupplierPayment[]
+  suppliers   Supplier[]
   expenses    Expense[]  @relation("ExpenseAccount")
   paidExpenses Expense[] @relation("ExpensePaidFrom")
   createdAt   DateTime   @default(now())
@@ -988,10 +991,92 @@ model JournalLine {
   credit      Int          @default(0) // cents
   description String       @default("")
   customerId  String?      // for debtors lines
+  supplierId  String?      // for creditors lines
   sortOrder   Int          @default(0)
 
   @@index([accountId])
   @@index([entryId])
+}
+
+// ---------- Suppliers and bills (creditors) ----------
+
+model Supplier {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  contactPerson   String   @default("")
+  email           String   @default("")
+  phone           String   @default("")
+  vatNumber       String   @default("")
+  regNumber       String   @default("")
+  address         String   @default("")
+  bankDetails     String   @default("") // for paying them
+  termsDays       Int      @default(30)
+  defaultAccountId String? // the account their bills usually go to
+  defaultAccount  LedgerAccount? @relation(fields: [defaultAccountId], references: [id], onDelete: SetNull)
+  notes           String   @default("")
+  active          Boolean  @default(true)
+  bills           SupplierBill[]
+  payments        SupplierPayment[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+/// A supplier's tax invoice (or a credit note, when isCredit) captured in Kudu. Posted to the
+/// books on its date; editing it later posts the difference, deleting it posts a reversal.
+model SupplierBill {
+  id          String   @id @default(cuid())
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  number      String   // the supplier's invoice or credit note number
+  isCredit    Boolean  @default(false)
+  date        DateTime
+  dueDate     DateTime
+  reference   String   @default("") // e.g. our PO number
+  notes       String   @default("")
+  poId        String?  // the purchase order it was made from
+  subtotal    Int      @default(0) // cents excl. VAT
+  vatAmount   Int      @default(0)
+  total       Int      @default(0)
+  amountPaid  Int      @default(0) // kept in step with its payments
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lines       SupplierBillLine[]
+  payments    SupplierPayment[]
+
+  @@unique([supplierId, number])
+  @@index([date])
+}
+
+model SupplierBillLine {
+  id          String       @id @default(cuid())
+  billId      String
+  bill        SupplierBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  description String       @default("")
+  amount      Int          // cents excl. VAT
+  vatAmount   Int          @default(0)
+  sortOrder   Int          @default(0)
+}
+
+/// Money paid to a supplier, from a bank or cash account, against one bill or on account.
+model SupplierPayment {
+  id          String   @id @default(cuid())
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  billId      String?
+  bill        SupplierBill? @relation(fields: [billId], references: [id], onDelete: SetNull)
+  date        DateTime
+  amount      Int
+  paidFromId  String
+  paidFrom    LedgerAccount @relation(fields: [paidFromId], references: [id], onDelete: Restrict)
+  method      String   @default("EFT")
+  reference   String   @default("")
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([date])
 }
 
 // ---------- Purchase orders ----------

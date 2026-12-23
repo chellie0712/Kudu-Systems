@@ -83,6 +83,8 @@ const RULES = {
   "ledger.view": ADMIN, // the books: chart of accounts, journals, account transactions, trial balance
   "ledger.post": ADMIN, // manual and opening-balance journals, reversals
   "ledger.manage": ADMIN, // set up the books, edit the chart of accounts, lock periods
+  "bills.view": ADMIN, // suppliers, their bills and what we owe them
+  "bills.edit": ADMIN, // add suppliers, capture bills and credit notes, record supplier payments
   "expenses.claim": ALL, // claim back their own out-of-pocket expenses
   "expenses.approve": ADMIN, // approve or reject expense claims, mark them paid back
   "purchases.view": STAFF, // purchase orders
@@ -203,6 +205,8 @@ export const PERMISSION_INFO: Record<Permission, { group: string; label: string;
   "expenses.manage": { group: "Reports and money", label: "Record business expenses" },
   "ledger.view": { group: "Accounting", label: "See the books", help: "Chart of accounts, journals, every account's transactions and the trial balance." },
   "ledger.post": { group: "Accounting", label: "Post manual journals and reversals", help: "Including opening balances. Posted journals can never be changed, only reversed." },
+  "bills.view": { group: "Accounting", label: "See suppliers, bills and creditors" },
+  "bills.edit": { group: "Accounting", label: "Capture supplier bills and payments", help: "Bills and supplier payments are posted to the books automatically." },
   "ledger.manage": { group: "Accounting", label: "Set up the books and lock periods", help: "Start date, financial year end, chart of accounts, and locking a closed VAT period or year." },
   "expenses.claim": { group: "Expense claims and leave", label: "Claim back their own expenses" },
   "expenses.approve": { group: "Expense claims and leave", label: "Approve expense claims and mark them paid" },

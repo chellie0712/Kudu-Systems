@@ -16,6 +16,7 @@ const SOURCE_LINK: Record<string, (id: string) => string> = {
   INVOICE: (id) => `/invoices/${id}`,
   EXPENSE: () => "/expenses",
   CLAIM_PAID: () => "/claims?view=all",
+  BILL: (id) => `/accounting/bills/${id}`,
 };
 
 export default async function JournalPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; err?: string }> }) {
@@ -36,6 +37,13 @@ export default async function JournalPage({ params, searchParams }: { params: Pr
     const p = await db.payment.findUnique({ where: { id: e.sourceId }, select: { invoiceId: true } });
     if (p) sourceHref = `/invoices/${p.invoiceId}`;
   }
+  if (e.source === "SUPPLIER_PAYMENT" && e.sourceId) {
+    const p = await db.supplierPayment.findUnique({ where: { id: e.sourceId }, select: { supplierId: true } });
+    if (p) sourceHref = `/accounting/suppliers/${p.supplierId}`;
+  }
+  if (sourceHref.startsWith("/accounting/bills/") && !(await db.supplierBill.findUnique({ where: { id: sourceHref.slice(18) }, select: { id: true } }))) sourceHref = "";
+  const supplierIds = [...new Set(e.lines.map((l) => l.supplierId).filter((x): x is string => !!x))];
+  const suppliers = new Map((await db.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
   if (sourceHref.startsWith("/invoices/") && !(await db.invoice.findUnique({ where: { id: sourceHref.slice(10) }, select: { id: true } }))) sourceHref = "";
   const manual = ["MANUAL", "OPENING"].includes(e.source);
   const totalDr = e.lines.reduce((s, l) => s + l.debit, 0);
@@ -66,6 +74,7 @@ export default async function JournalPage({ params, searchParams }: { params: Pr
                 <td>
                   {l.description}
                   {l.customerId && <div className="text-xs text-charcoal-500">Customer: {customers.get(l.customerId) ?? "deleted"}</div>}
+                  {l.supplierId && <div className="text-xs text-charcoal-500">Supplier: {suppliers.get(l.supplierId) ?? "deleted"}</div>}
                 </td>
                 <td className="text-right tabular-nums">{l.debit ? m(l.debit) : ""}</td>
                 <td className="text-right tabular-nums">{l.credit ? m(l.credit) : ""}</td>

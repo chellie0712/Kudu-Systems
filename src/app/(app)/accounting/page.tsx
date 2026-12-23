@@ -63,6 +63,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
   const tiles = [
     { label: "Bank and cash", value: money_, href: "/accounting/accounts" },
     { label: "Debtors (customers owe)", value: bySystem("AR"), href: `/accounting/accounts/${all.find((a) => a.system === "AR")?.id}` },
+    { label: "Creditors (we owe suppliers)", value: bySystem("AP"), href: "/accounting/bills" },
     { label: vatDue >= 0 ? "VAT owed to SARS" : "VAT refund due from SARS", value: Math.abs(vatDue), href: `/accounting/accounts/${all.find((a) => a.system === "VAT_OUTPUT")?.id}` },
     { label: `Profit ${fy.label} to date`, value: income - expenses, href: "/accounting/accounts" },
   ];
@@ -87,7 +88,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
       <Flash message={sp.err} tone="error" />
       {syncError && <Flash message={`Automatic posting failed: ${syncError}`} tone="error" />}
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {tiles.map((t) => (
           <Link key={t.label} href={t.href} className="card p-4 hover:ring-kudu-300">
             <div className="text-xs font-semibold uppercase tracking-wide text-charcoal-500">{t.label}</div>
