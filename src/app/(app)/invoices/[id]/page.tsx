@@ -12,6 +12,7 @@ import { ApprovalPanel } from "@/components/Approvals";
 import { Field, Flash, PageHeader, SectionTitle, StatusBadge } from "@/components/ui";
 import { InvoiceSheet } from "@/components/DocSheets";
 import { ConfirmButton, PrintButton } from "@/components/ConfirmButton";
+import { DownloadPdfButton } from "@/components/DownloadPdfButton";
 import { invoiceDisplayStatus } from "@/components/DocTables";
 import { shortName } from "@/lib/accounting";
 import { linkKey } from "@/lib/accounting/store";
@@ -73,6 +74,7 @@ export default async function InvoicePage({
           <>
             <Link href={`/invoices/${inv.id}/edit`} className="btn-primary">Edit</Link>
             <PrintButton />
+            <DownloadPdfButton path={`/invoices/${inv.id}`} name={inv.number} />
             {can(user, "ai.use") && <AskCopilot ask={`Draft a polite payment reminder for invoice ${inv.number}.`} />}
           </>
         }
