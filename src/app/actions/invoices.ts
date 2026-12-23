@@ -14,22 +14,13 @@ import { addDays } from "@/lib/format";
 import { contactForDoc } from "@/lib/contacts";
 import { autoSend, removePayment } from "@/lib/accounting/sync";
 import { emit } from "@/lib/workflows/events";
+import { refreshInvoicePaid } from "@/lib/invoicePayments";
 
 /** Recalculate amount paid and set PAID / PARTIALLY_PAID / SENT accordingly. */
 async function refreshPaymentStatus(invoiceId: string) {
-  const db = await tenantDb();
-  const inv = await db.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { payments: true } });
-  const amountPaid = inv.payments.reduce((s, p) => s + p.amount, 0);
-  let status = inv.status;
-  if (inv.status !== InvoiceStatus.CANCELLED) {
-    if (amountPaid >= inv.total && inv.total > 0) status = InvoiceStatus.PAID;
-    else if (amountPaid > 0) status = InvoiceStatus.PARTIALLY_PAID;
-    else if (inv.status === InvoiceStatus.PAID || inv.status === InvoiceStatus.PARTIALLY_PAID) status = InvoiceStatus.SENT;
-  }
-  await db.invoice.update({ where: { id: invoiceId }, data: { amountPaid, status } });
+  await refreshInvoicePaid(await tenantDb(), invoiceId);
 }
 
-/** Tells the workflows when an invoice's status is different from `before`. */
 async function statusEvent(id: string, before: InvoiceStatus | null) {
   const db = await tenantDb();
   const now = await db.invoice.findUnique({ where: { id }, select: { status: true } });

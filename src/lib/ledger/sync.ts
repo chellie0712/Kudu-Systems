@@ -110,14 +110,14 @@ async function desiredPostings(tx: Tx, start: Date): Promise<Desired[]> {
 
   const payments = await tx.payment.findMany({
     where: { date: { gte: start } },
-    select: { id: true, amount: true, date: true, method: true, reference: true, invoice: { select: { number: true, customerId: true, customer: { select: { name: true } } } } },
+    select: { id: true, amount: true, date: true, method: true, reference: true, bankAccountId: true, invoice: { select: { number: true, customerId: true, customer: { select: { name: true } } } } },
   });
   for (const p of payments) {
     const cash = /cash/i.test(p.method);
     const label = `Payment on ${p.invoice.number} – ${p.invoice.customer.name}${p.reference ? ` (${p.reference})` : ""}`;
     out.push({
       source: "PAYMENT", sourceId: p.id, ref: p.invoice.number, memo: label, day: dayKey(p.date),
-      lines: [signed(need(cash ? "CASH" : "BANK"), p.amount, `${p.method} ${label}`), signed(need("AR"), -p.amount, label, p.invoice.customerId)],
+      lines: [signed(p.bankAccountId ?? need(cash ? "CASH" : "BANK"), p.amount, `${p.method} ${label}`), signed(need("AR"), -p.amount, label, p.invoice.customerId)],
     });
   }
 
