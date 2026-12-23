@@ -4,6 +4,8 @@ const TABS = [
   { href: "/accounting", label: "Overview" },
   { href: "/accounting/accounts", label: "Chart of accounts" },
   { href: "/accounting/journals", label: "Journals" },
+  { href: "/accounting/suppliers", label: "Suppliers" },
+  { href: "/accounting/bills", label: "Bills" },
   { href: "/accounting/setup", label: "Setup" },
 ];
 

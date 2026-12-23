@@ -9,7 +9,7 @@ import { num, parseJson, str } from "@/lib/form";
 import { dayKey, fromLocalInput, toCents } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { DEFAULT_CHART } from "@/lib/ledger/chart";
-import { postJournal, syncLedger, type DraftLine } from "@/lib/ledger/sync";
+import { AUTO_SOURCES, postJournal, syncLedger, type DraftLine } from "@/lib/ledger/sync";
 
 const enc = encodeURIComponent;
 const go = (path: string, key: "msg" | "err", text: string): never => {
@@ -22,7 +22,6 @@ const backTo = (fd: FormData, fallback: string) => {
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TYPES: LedgerType[] = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"];
-const AUTO_SOURCES = ["INVOICE", "PAYMENT", "EXPENSE", "CLAIM_PAID"];
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Days on or before the lock date are closed. */
@@ -204,7 +203,7 @@ export async function reverseJournal(fd: FormData) {
         reversesId: e!.id,
         sourceRef: e!.number,
         createdBy: user.name || user.email,
-        lines: e!.lines.map((l) => ({ accountId: l.accountId, debit: l.credit, credit: l.debit, description: l.description, customerId: l.customerId })),
+        lines: e!.lines.map((l) => ({ accountId: l.accountId, debit: l.credit, credit: l.debit, description: l.description, customerId: l.customerId, supplierId: l.supplierId })),
       }),
     );
     newId = r.id;

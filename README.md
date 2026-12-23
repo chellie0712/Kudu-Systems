@@ -436,6 +436,7 @@ Kudu keeps the company's own books under **Accounting** (Admin; custom roles can
 - **Lock a period:** after a VAT return or year-end, lock the books up to that date. Corrections to documents in a locked period are posted on the first open day.
 - **Manual and opening-balance journals:** balanced lines only; a manual journal can be reversed, never edited.
 - **Pages:** overview with bank, debtors, VAT owed and profit for the financial year, plus a trial balance at any date; chart of accounts; each account's transactions with a running balance; journal list and detail.
+- **Suppliers and bills (creditors):** Accounting → Suppliers and Bills. Capture a supplier's tax invoice or credit note (lines to any account, 15% or no VAT, amounts typed incl. or excl. VAT), pay it from a bank or cash account (part payments, or on account), and see each supplier's statement and the aged creditors. A bill can be started from an ordered purchase order. Bills post Dr expense/asset + VAT input, Cr Trade creditors; payments Dr Trade creditors, Cr bank. Permissions "See suppliers, bills and creditors" and "Capture supplier bills and payments" (Admin).
 - **SARS:** SARS does not certify accounting software. The books keep the records the Tax Administration Act (s29) and VAT Act (s20) ask for; returns are still filed on eFiling.
 
 ## Branches
