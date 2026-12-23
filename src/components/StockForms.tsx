@@ -93,9 +93,16 @@ export function StockItemForm({ item }: { item?: StockItem }) {
   return (
     <form action={saveStockItem} className="grid gap-3 sm:grid-cols-6">
       {item && <input type="hidden" name="id" value={item.id} />}
-      <label className="block sm:col-span-3">
+      <label className="block sm:col-span-2">
         <span className="label">Name</span>
         <input name="name" required defaultValue={item?.name} className="input" placeholder="e.g. Cypermethrin 200 EC" />
+      </label>
+      <label className="block">
+        <span className="label">Type</span>
+        <select name="kind" defaultValue={item?.kind ?? "PRODUCT"} className="input">
+          <option value="PRODUCT">Product (stock counted)</option>
+          <option value="SERVICE">Service (no stock)</option>
+        </select>
       </label>
       <label className="block sm:col-span-2">
         <span className="label">Code / SKU</span>
@@ -117,7 +124,7 @@ export function StockItemForm({ item }: { item?: StockItem }) {
         <input name="sellPrice" inputMode="decimal" defaultValue={item ? centsToInput(item.sellPrice) : ""} className="input" />
       </label>
       <label className="block sm:col-span-2">
-        <span className="label">Warn when total is at or below</span>
+        <span className="label">Warn when total is at or below (products)</span>
         <input name="reorderLevel" type="number" step="0.001" min="0" defaultValue={item?.reorderLevel || ""} className="input" placeholder="0 = no warning" />
       </label>
       <label className="block sm:col-span-6">

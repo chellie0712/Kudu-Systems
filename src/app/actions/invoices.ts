@@ -6,6 +6,7 @@ import { InvoiceStatus } from "@prisma/client";
 import { requirePermission } from "@/auth";
 import { approvalState, maySend } from "@/lib/approval";
 import { tenantDb } from "@/lib/db";
+import { withKnownStockItems } from "@/lib/catalog";
 import { cents, num, optDate, parseItems, str } from "@/lib/form";
 import { computeTotals } from "@/lib/totals";
 import { getSettings, nextNumber } from "@/lib/settings";
@@ -76,7 +77,7 @@ export async function saveInvoice(fd: FormData) {
   };
   if (!data.customerId) throw new Error("Choose a customer");
   const contactId = await contactForDoc(db, data.customerId, str(fd, "contactId"));
-  const itemRows = items.map((it, i) => ({ ...it, sortOrder: i }));
+  const itemRows = (await withKnownStockItems(db, items)).map((it, i) => ({ ...it, sortOrder: i }));
 
   const inv = id
     ? await db.$transaction(async (tx) => {

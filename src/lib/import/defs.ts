@@ -70,12 +70,13 @@ export const IMPORT_KINDS: ImportKind[] = [
   },
   {
     key: "stock",
-    label: "Stock items",
-    description: "Products and materials you keep in stock, with prices and, for new items, the quantity on hand.",
+    label: "Products and services",
+    description: "Your price list: products and materials you keep in stock (with, for new items, the quantity on hand) and services you sell.",
     matching: "A row matches an item with the same SKU / code, or else the same name.",
     permission: "inventory.manage",
     fields: [
       { key: "name", label: "Item name", required: true, aliases: ["item", "product", "description", "product name", "item name", "stock item"], example: "Rodent bait blocks 5 kg" },
+      { key: "kind", label: "Product or service", aliases: ["type", "item type", "kind", "category type"], hint: "Service, or anything else for a product. Blank means product.", example: "Product" },
       { key: "sku", label: "SKU / code", aliases: ["code", "item code", "product code", "stock code", "sku code", "barcode"], example: "RB-5KG" },
       { key: "unit", label: "Unit", aliases: ["uom", "unit of measure", "units"], hint: "e.g. each, ml, L, g, kg. Blank means each.", example: "each" },
       { key: "costPrice", label: "Cost price (excl. VAT)", aliases: ["cost", "cost price", "buy price", "purchase price", "unit cost"], hint: "Per unit, in rand, e.g. 1 250,50 or 1250.50.", example: "850.00" },

@@ -436,6 +436,16 @@ Optional; nothing changes until you add one in **Settings → Branches** (name, 
 - Branches don't restrict access: anyone with access can switch to any branch. Technicians don't see the switcher (they only see their own jobs).
 - Deleting a branch keeps its customers and users; they just have no branch.
 
+## Products and services on quotations and invoices
+
+The Inventory is also the price list. Each item is a **Product** (stock is counted in the warehouse and vans) or a **Service** (sold, never stocked; listed under Services on the Inventory page).
+
+- On a quotation or invoice line, start typing in Description: matching products and services drop down (name or code). Pick one with the mouse or arrow keys and Enter; the description, unit and sell price are filled in and the line is linked to the item (shown under the line, ✕ to unlink). You can still change the wording, quantity or price on that line.
+- A line you type yourself shows **+ Save to inventory**: choose Service or Product, check the unit and prices, and it is added to the Inventory and linked. If an item with that name already exists, the line is linked to it instead of making a duplicate. Needs "Add items, receive, transfer and count stock".
+- The link is kept when an invoice is made from a quotation or a job card, and when materials used on a job card are added to its invoice.
+- Linking does not move stock: stock still comes off when it is booked as used on the job card.
+- CSV import (Products and services) accepts a "Product or service" column.
+
 ## Print and Download PDF
 
 Quotations, job cards and invoices (and quotations and invoices in the customer portal) have two buttons:

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { QuotationStatus } from "@prisma/client";
 import { requirePermission } from "@/auth";
 import { tenantDb } from "@/lib/db";
+import { withKnownStockItems } from "@/lib/catalog";
 import { cents, num, optDate, parseItems, str } from "@/lib/form";
 import { computeTotals } from "@/lib/totals";
 import { getSettings, nextNumber } from "@/lib/settings";
@@ -54,7 +55,7 @@ export async function saveQuotation(fd: FormData) {
   };
   if (!data.customerId) throw new Error("Choose a customer");
   const contactId = await contactForDoc(db, data.customerId, str(fd, "contactId"));
-  const itemRows = items.map((it, i) => ({ ...it, sortOrder: i }));
+  const itemRows = (await withKnownStockItems(db, items)).map((it, i) => ({ ...it, sortOrder: i }));
 
   const quote = id
     ? await db.$transaction(async (tx) => {
@@ -142,6 +143,7 @@ export async function createInvoiceFromQuotation(fd: FormData) {
           quantity: i.quantity,
           unit: i.unit,
           unitPrice: i.unitPrice,
+          stockItemId: i.stockItemId,
           sortOrder: i.sortOrder,
         })),
       },

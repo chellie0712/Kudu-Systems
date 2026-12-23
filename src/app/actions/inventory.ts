@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { StockLocationType } from "@prisma/client";
-import { requirePermission } from "@/auth";
+import { requirePermission, requireUser } from "@/auth";
 import { tenantDb } from "@/lib/db";
 import { num, str } from "@/lib/form";
 import { toCents } from "@/lib/format";
@@ -27,6 +27,7 @@ export async function saveStockItem(fd: FormData) {
   const id = str(fd, "id");
   const data = {
     name: str(fd, "name"),
+    kind: str(fd, "kind") === "SERVICE" ? "SERVICE" : "PRODUCT",
     sku: str(fd, "sku"),
     unit: str(fd, "unit") || "each",
     costPrice: Math.max(0, toCents(str(fd, "costPrice"))),
@@ -190,9 +191,9 @@ export async function billMaterialsToDraft(fd: FormData) {
   const used = await db.stockMovement.findMany({ where: { jobCardId, kind: "USE", invoiceId: null }, include: { item: true } });
   if (!used.length) go(path, "err", "There are no unbilled materials on this job card.", "#stock");
   // One line per product.
-  const byItem = new Map<string, { description: string; quantity: number; unit: string; unitPrice: number }>();
+  const byItem = new Map<string, { description: string; quantity: number; unit: string; unitPrice: number; stockItemId: string }>();
   for (const m of used) {
-    const line = byItem.get(m.itemId) ?? { description: m.item.name, quantity: 0, unit: m.item.unit, unitPrice: m.item.sellPrice };
+    const line = byItem.get(m.itemId) ?? { description: m.item.name, quantity: 0, unit: m.item.unit, unitPrice: m.item.sellPrice, stockItemId: m.itemId };
     line.quantity = roundQty(line.quantity + m.quantity);
     byItem.set(m.itemId, line);
   }
@@ -206,4 +207,31 @@ export async function billMaterialsToDraft(fd: FormData) {
   ]);
   revalidatePath(`/invoices/${inv.id}`);
   redirect(`/invoices/${inv.id}?msg=${encodeURIComponent(`Materials added from the job card (${lines.length} line${lines.length === 1 ? "" : "s"})`)}`);
+}
+
+// ---------- Add to inventory from a quotation or invoice line ----------
+
+export type QuickStockInput = { name: string; kind: "PRODUCT" | "SERVICE"; sku: string; unit: string; sellPrice: number; costPrice: number };
+export type QuickStockResult =
+  | { ok: true; existing: boolean; item: { id: string; name: string; sku: string; unit: string; sellPrice: number; kind: string } }
+  | { ok: false; error: string };
+
+/** Saves a product or service typed on a quotation or invoice into the inventory. Prices in cents. */
+export async function quickAddStockItem(input: QuickStockInput): Promise<QuickStockResult> {
+  const user = await requireUser();
+  if (!can(user, "inventory.manage")) return { ok: false, error: "You may not add items to the inventory." };
+  const db = await tenantDb();
+  const name = String(input.name ?? "").trim().slice(0, 200);
+  if (!name) return { ok: false, error: "Give it a name." };
+  const select = { id: true, name: true, sku: true, unit: true, sellPrice: true, kind: true } as const;
+  const same = await db.stockItem.findFirst({ where: { name: { equals: name, mode: "insensitive" }, active: true }, select });
+  if (same) return { ok: true, existing: true, item: same };
+  const kind = input.kind === "SERVICE" ? "SERVICE" : "PRODUCT";
+  const money = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
+  const item = await db.stockItem.create({
+    data: { name, kind, sku: String(input.sku ?? "").trim().slice(0, 80), unit: String(input.unit ?? "").trim().slice(0, 40) || "each", sellPrice: money(input.sellPrice), costPrice: money(input.costPrice) },
+    select,
+  });
+  revalidatePath("/inventory");
+  return { ok: true, existing: false, item };
 }

@@ -198,7 +198,9 @@ async function importStock(ctx: Ctx, r: Row, locations: { byName: Map<string, st
   if (reorder !== null && (Number.isNaN(reorder) || reorder < 0)) throw new RowError(`Reorder level "${r.reorderLevel}" is not a number.`);
   const qty = r.quantity?.trim() ? parseNumber(r.quantity) : null;
   if (qty !== null && Number.isNaN(qty)) throw new RowError(`Quantity "${r.quantity}" is not a number.`);
-  const data = filled({ sku, unit: clip(r.unit, 20), costPrice: money("costPrice", "Cost price"), sellPrice: money("sellPrice", "Selling price"), reorderLevel: reorder ?? undefined, notes: clip(r.notes, 2000) });
+  const kind = r.kind?.trim() ? (/^serv/i.test(r.kind.trim()) ? "SERVICE" : "PRODUCT") : undefined;
+  if (kind === "SERVICE" && qty) warn("Quantity ignored: no stock is kept for a service.");
+  const data = filled({ kind, sku, unit: clip(r.unit, 20), costPrice: money("costPrice", "Cost price"), sellPrice: money("sellPrice", "Selling price"), reorderLevel: reorder ?? undefined, notes: clip(r.notes, 2000) });
 
   const existing = (sku && (await ctx.db.stockItem.findFirst({ where: { sku: { equals: sku, mode: "insensitive" } }, select: { id: true } }))) || (await ctx.db.stockItem.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } }));
   if (existing) {
@@ -208,13 +210,13 @@ async function importStock(ctx: Ctx, r: Row, locations: { byName: Map<string, st
     return "updated";
   }
   let locationId: string | undefined;
-  if (qty) {
+  if (qty && kind !== "SERVICE") {
     locationId = r.location?.trim() ? locations.byName.get(lower(r.location)) : locations.first;
     if (!locationId) throw new RowError(r.location?.trim() ? `No stock location called "${r.location.trim()}".` : "There is no stock location to book the quantity into. Add a warehouse on the Inventory page first.");
   }
   await ctx.db.$transaction(async (tx) => {
     const item = await tx.stockItem.create({ data: { ...data, name, importBatchId: ctx.batchId } });
-    if (qty && locationId) await applyMovement(tx, { itemId: item.id, kind: "ADJUST", quantity: roundQty(qty), toLocationId: locationId, note: "Opening stock (CSV import)", userId: ctx.userId, userName: ctx.userName });
+    if (qty && locationId && kind !== "SERVICE") await applyMovement(tx, { itemId: item.id, kind: "ADJUST", quantity: roundQty(qty), toLocationId: locationId, note: "Opening stock (CSV import)", userId: ctx.userId, userName: ctx.userName });
   });
   return "created";
 }

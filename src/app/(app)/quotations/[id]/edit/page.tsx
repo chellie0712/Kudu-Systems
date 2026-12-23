@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/auth";
 import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
+import { catalogForPicker } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
 import { PageHeader } from "@/components/ui";
@@ -20,7 +21,7 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
   return (
     <div>
       <PageHeader title={`Edit ${quotation.number}`} back={{ href: `/quotations/${id}`, label: quotation.number }} />
-      <QuotationForm canAddCustomer={can(user, "customers.edit")} quotation={quotation} customers={customers} settings={settings} />
+      <QuotationForm canAddCustomer={can(user, "customers.edit")} catalog={await catalogForPicker(db)} canAddToCatalog={can(user, "inventory.manage")} quotation={quotation} customers={customers} settings={settings} />
     </div>
   );
 }

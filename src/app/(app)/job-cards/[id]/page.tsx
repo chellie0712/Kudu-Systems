@@ -90,7 +90,7 @@ export default async function JobCardPage({
       select: { id: true, name: true },
       orderBy: [{ type: "asc" }, { name: "asc" }],
     }),
-    db.stockItem.findMany({ where: { active: true }, select: { id: true, name: true, unit: true, levels: { select: { locationId: true, quantity: true } } }, orderBy: { name: "asc" } }),
+    db.stockItem.findMany({ where: { active: true, kind: "PRODUCT" }, select: { id: true, name: true, unit: true, levels: { select: { locationId: true, quantity: true } } }, orderBy: { name: "asc" } }),
     db.customerAsset.findMany({ where: { customerId: j.customerId }, orderBy: [{ code: "asc" }, { name: "asc" }] }),
   ]);
 

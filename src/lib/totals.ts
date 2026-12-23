@@ -3,6 +3,7 @@ export type LineItemInput = {
   quantity: number;
   unit: string;
   unitPrice: number; // cents, excl. VAT
+  stockItemId?: string | null; // the inventory product or service it came from
 };
 
 export function lineTotal(item: Pick<LineItemInput, "quantity" | "unitPrice">): number {
