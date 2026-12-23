@@ -100,4 +100,5 @@ export const SOURCE_LABELS: Record<string, string> = {
   CLAIM_PAID: "Claim paid back",
   BILL: "Supplier bill",
   SUPPLIER_PAYMENT: "Supplier payment",
+  BANK: "Bank statement",
 };

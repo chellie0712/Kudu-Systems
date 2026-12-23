@@ -191,6 +191,7 @@ export async function reverseJournal(fd: FormData) {
   const e = await db.journalEntry.findUnique({ where: { id }, include: { lines: { orderBy: { sortOrder: "asc" } }, reversedBy: true } });
   if (!e) go("/accounting/journals", "err", "Journal not found.");
   if (AUTO_SOURCES.includes(e!.source)) go(back, "err", "This journal comes from a document. Change or delete the invoice, payment or expense instead, and the books follow.");
+  if (e!.source === "BANK") go(back, "err", "This journal was made from a bank statement line. Open Banking and undo the match on that line instead.");
   if (e!.reversedBy) go(back, "err", `Already reversed by ${e!.reversedBy.number}.`);
   if (e!.source === "REVERSAL") go(back, "err", "A reversal can't be reversed. Post a new journal instead.");
   let newId = "";

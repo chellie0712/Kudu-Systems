@@ -6,6 +6,7 @@ const TABS = [
   { href: "/accounting/journals", label: "Journals" },
   { href: "/accounting/suppliers", label: "Suppliers" },
   { href: "/accounting/bills", label: "Bills" },
+  { href: "/accounting/banking", label: "Banking" },
   { href: "/accounting/setup", label: "Setup" },
 ];
 

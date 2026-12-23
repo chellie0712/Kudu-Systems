@@ -696,6 +696,7 @@ model Payment {
   acctLink  String   @default("") // "provider:organisation" the acctId belongs to
   acctId    String? // the payment's ID in the accounting package, once sent (or the import key)
   fromAccounting Boolean @default(false) // captured in the accounting package and brought into Kudu (never sent back)
+  bankAccountId String? // the bank account in the books it was paid into; null = cash on hand for cash, else the main bank account
   acctError String   @default("")
   createdAt DateTime @default(now())
 }
@@ -952,6 +953,10 @@ model LedgerAccount {
   active      Boolean    @default(true)
   lines       JournalLine[]
   billLines   SupplierBillLine[]
+  statementLines BankStatementLine[]
+  bankImports BankImport[]
+  bankRules   BankRule[] @relation("RuleAccount")
+  reconciliations BankReconciliation[]
   supplierPayments SupplierPayment[]
   suppliers   Supplier[]
   expenses    Expense[]  @relation("ExpenseAccount")
@@ -992,6 +997,7 @@ model JournalLine {
   description String       @default("")
   customerId  String?      // for debtors lines
   supplierId  String?      // for creditors lines
+  statementLine BankStatementLine?
   sortOrder   Int          @default(0)
 
   @@index([accountId])
@@ -1077,6 +1083,78 @@ model SupplierPayment {
   createdAt   DateTime @default(now())
 
   @@index([date])
+}
+
+// ---------- Banking: statements, matching, reconciliation ----------
+
+model BankImport {
+  id         String   @id @default(cuid())
+  accountId  String
+  account    LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  fileName   String   @default("")
+  format     String   @default("") // OFX, QIF, CSV
+  added      Int      @default(0)
+  skipped    Int      @default(0) // already imported before
+  createdBy  String   @default("")
+  createdAt  DateTime @default(now())
+  lines      BankStatementLine[]
+}
+
+/// One line of an imported bank statement. Matched to exactly one ledger line on the bank
+/// account (a payment, supplier payment, expense... or a journal made from this line).
+model BankStatementLine {
+  id            String   @id @default(cuid())
+  accountId     String
+  account       LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  importId      String?
+  import        BankImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
+  date          DateTime
+  description   String
+  reference     String   @default("")
+  amount        Int      // cents; positive = money in, negative = money out
+  balance       Int?     // running balance on the statement, when the file has it
+  hash          String   // stops the same line being imported twice
+  status        String   @default("NEW") // NEW, MATCHED, IGNORED
+  matchedLineId String?  @unique
+  matchedLine   JournalLine? @relation(fields: [matchedLineId], references: [id], onDelete: Restrict)
+  matchedBy     String   @default("")
+  matchedAt     DateTime?
+  createdAt     DateTime @default(now())
+
+  @@unique([accountId, hash])
+  @@index([accountId, status, date])
+}
+
+/// "Lines that contain X go to account Y": applied to new statement lines on import.
+model BankRule {
+  id          String   @id @default(cuid())
+  name        String
+  contains    String   // matched against description and reference, case ignored
+  direction   String   @default("ANY") // IN, OUT, ANY
+  accountId   String
+  account     LedgerAccount @relation("RuleAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  withVat     Boolean  @default(false) // split out 15% VAT input/output
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+/// A saved bank reconciliation: the statement balance at a date agreed to the books,
+/// with the items that explain the difference.
+model BankReconciliation {
+  id               String   @id @default(cuid())
+  accountId        String
+  account          LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  statementDate    DateTime
+  statementBalance Int
+  ledgerBalance    Int
+  difference       Int      // 0 when it reconciles
+  items            Json     @default("[]") // outstanding items at the time: {kind, date, text, amount}
+  notes            String   @default("")
+  createdBy        String   @default("")
+  createdAt        DateTime @default(now())
+
+  @@index([accountId, statementDate])
 }
 
 // ---------- Purchase orders ----------
