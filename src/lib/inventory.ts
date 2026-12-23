@@ -67,7 +67,7 @@ export async function applyMovement(
 /** Active items with their total on hand, and whether they are at or below the reorder level. */
 export async function stockOverview(db: TenantDb) {
   const items = await db.stockItem.findMany({
-    where: { active: true },
+    where: { active: true, kind: "PRODUCT" },
     include: { levels: { select: { locationId: true, quantity: true } } },
     orderBy: { name: "asc" },
   });

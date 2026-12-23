@@ -4,6 +4,7 @@ import { CustomerContactPicker } from "./CustomerContactPicker";
 import { saveInvoice } from "@/app/actions/invoices";
 import { addDays, toDateInput } from "@/lib/format";
 import { LineItemsEditor } from "./LineItemsEditor";
+import type { CatalogItem } from "@/lib/catalog";
 import { Field, SectionTitle } from "./ui";
 
 export function InvoiceForm({
@@ -13,6 +14,8 @@ export function InvoiceForm({
   settings,
   customerId,
   canAddCustomer = false,
+  catalog = [],
+  canAddToCatalog = false,
 }: {
   invoice?: Invoice & { items: InvoiceItem[] };
   customers: CustomerWithContacts[];
@@ -20,6 +23,8 @@ export function InvoiceForm({
   settings: Settings;
   customerId?: string;
   canAddCustomer?: boolean;
+  catalog?: CatalogItem[];
+  canAddToCatalog?: boolean;
 }) {
   const inv = invoice;
   const today = new Date();
@@ -59,7 +64,7 @@ export function InvoiceForm({
       </section>
       <section>
         <SectionTitle>Line items</SectionTitle>
-        <LineItemsEditor initial={inv?.items ?? []} vatRate={inv?.vatRate ?? settings.vatRate} discount={inv?.discount ?? 0} symbol={settings.currencySymbol} />
+        <LineItemsEditor initial={inv?.items ?? []} vatRate={inv?.vatRate ?? settings.vatRate} discount={inv?.discount ?? 0} symbol={settings.currencySymbol} catalog={catalog} canAddToCatalog={canAddToCatalog} />
       </section>
       <section className="grid gap-4 md:grid-cols-2">
         <Field label="Notes to customer">

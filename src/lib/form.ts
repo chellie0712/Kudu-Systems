@@ -16,6 +16,7 @@ const itemSchema = z.array(
     quantity: z.number().finite(),
     unit: z.string().default(""),
     unitPrice: z.number().int(),
+    stockItemId: z.string().max(60).nullish(),
   }),
 );
 

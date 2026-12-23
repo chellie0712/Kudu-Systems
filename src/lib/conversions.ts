@@ -60,7 +60,7 @@ export async function invoiceFromJobCard(db: PrismaClient, jobCardId: string, se
   });
   const labour = labourLines(open, users, settings);
   const items = [
-    ...(q?.items ?? []).map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice })),
+    ...(q?.items ?? []).map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice, stockItemId: i.stockItemId })),
     ...labour,
   ];
   const vatRate = q?.vatRate ?? settings.vatRate;

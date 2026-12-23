@@ -1,10 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import type { CatalogItem } from "@/lib/catalog";
+import { quickAddStockItem } from "@/app/actions/inventory";
 
-type Row = { description: string; quantity: string; unit: string; unitPrice: string };
+type Row = { description: string; quantity: string; unit: string; unitPrice: string; stockItemId: string | null };
 
-const blank: Row = { description: "", quantity: "1", unit: "", unitPrice: "" };
+const blank: Row = { description: "", quantity: "1", unit: "", unitPrice: "", stockItemId: null };
+const MAX_MATCHES = 8;
+
+/** Inventory items whose name or code contain every word typed. */
+function matchesFor(catalog: CatalogItem[], text: string): CatalogItem[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length ? catalog.filter((c) => words.every((w) => `${c.name} ${c.sku}`.toLowerCase().includes(w))) : catalog;
+  return hits.slice(0, MAX_MATCHES);
+}
 
 function cents(v: string) {
   const n = Number(v.replace(/\s/g, "").replace(",", "."));
@@ -15,18 +25,31 @@ function fmt(c: number, symbol: string) {
   return `${symbol} ${(c / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Editable line items with live totals. Submits JSON in the hidden "items" field. */
+/**
+ * Editable line items with live totals. Submits JSON in the hidden "items" field. Typing in a
+ * description offers matching inventory products and services; picking one fills the line and
+ * links it. A typed line can be saved to the inventory from here.
+ */
 export function LineItemsEditor({
   initial,
   vatRate: initialVat,
   discount: initialDiscount,
   symbol = "R",
+  catalog: initialCatalog = [],
+  canAddToCatalog = false,
 }: {
-  initial: { description: string; quantity: number; unit: string; unitPrice: number }[];
+  initial: { description: string; quantity: number; unit: string; unitPrice: number; stockItemId?: string | null }[];
   vatRate: number;
   discount: number;
   symbol?: string;
+  catalog?: CatalogItem[];
+  canAddToCatalog?: boolean;
 }) {
+  const [catalog, setCatalog] = useState(initialCatalog);
+  const [openRow, setOpenRow] = useState<number | null>(null);
+  const [hi, setHi] = useState(0);
+  const [adding, setAdding] = useState<{ row: number; name: string; kind: "PRODUCT" | "SERVICE"; sku: string; unit: string; sellPrice: string; costPrice: string; busy: boolean; error: string } | null>(null);
+  const [notice, setNotice] = useState("");
   const [rows, setRows] = useState<Row[]>(
     initial.length
       ? initial.map((i) => ({
@@ -34,6 +57,7 @@ export function LineItemsEditor({
           quantity: String(i.quantity),
           unit: i.unit,
           unitPrice: (i.unitPrice / 100).toFixed(2),
+          stockItemId: i.stockItemId ?? null,
         }))
       : [{ ...blank }],
   );
@@ -63,7 +87,29 @@ export function LineItemsEditor({
       quantity: Number(r.quantity.replace(",", ".")) || 0,
       unit: r.unit.trim(),
       unitPrice: cents(r.unitPrice),
+      stockItemId: r.stockItemId,
     }));
+
+  const pick = (idx: number, c: CatalogItem) => {
+    setRows((r) => r.map((row, i) => (i === idx ? { ...row, description: c.name, unit: c.unit, unitPrice: (c.sellPrice / 100).toFixed(2), stockItemId: c.id } : row)));
+    setOpenRow(null);
+  };
+  const byId = new Map(catalog.map((c) => [c.id, c]));
+
+  const saveToInventory = async () => {
+    if (!adding) return;
+    setAdding({ ...adding, busy: true, error: "" });
+    try {
+      const r = await quickAddStockItem({ name: adding.name, kind: adding.kind, sku: adding.sku, unit: adding.unit, sellPrice: cents(adding.sellPrice), costPrice: cents(adding.costPrice) });
+      if (!r.ok) return setAdding({ ...adding, busy: false, error: r.error });
+      if (!r.existing) setCatalog((c) => [...c, r.item].sort((a, b) => a.name.localeCompare(b.name)));
+      setRows((rs) => rs.map((row, i) => (i === adding.row ? { ...row, stockItemId: r.item.id } : row)));
+      setNotice(r.existing ? `“${r.item.name}” is already in the inventory, so this line is now linked to it.` : `“${r.item.name}” was added to the inventory as a ${r.item.kind === "SERVICE" ? "service" : "product"}.`);
+      setAdding(null);
+    } catch {
+      setAdding({ ...adding, busy: false, error: "Could not save. Check your connection and try again." });
+    }
+  };
 
   return (
     <div>
@@ -83,14 +129,60 @@ export function LineItemsEditor({
           <tbody>
             {rows.map((row, i) => (
               <tr key={i}>
-                <td>
+                <td className="relative">
                   <textarea
                     className="input min-h-[38px]"
                     rows={1}
                     value={row.description}
-                    placeholder="Service or product"
-                    onChange={(e) => update(i, "description", e.target.value)}
+                    placeholder={catalog.length ? "Type to find a product or service, or describe it" : "Service or product"}
+                    aria-label={`Line ${i + 1} description`}
+                    aria-autocomplete="list"
+                    onFocus={() => { setOpenRow(i); setHi(0); }}
+                    onBlur={() => setTimeout(() => setOpenRow((o) => (o === i ? null : o)), 150)}
+                    onChange={(e) => { update(i, "description", e.target.value); setOpenRow(i); setHi(0); }}
+                    onKeyDown={(e) => {
+                      const list = openRow === i ? matchesFor(catalog, row.description) : [];
+                      if (!list.length) return;
+                      if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(list.length - 1, h + 1)); }
+                      else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+                      else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); pick(i, list[Math.min(hi, list.length - 1)]); }
+                      else if (e.key === "Escape") setOpenRow(null);
+                    }}
                   />
+                  {openRow === i && !row.stockItemId && matchesFor(catalog, row.description).length > 0 && (
+                    <ul role="listbox" aria-label="Inventory items" className="absolute inset-x-3 top-full z-20 -mt-1 max-h-72 overflow-y-auto rounded-md border border-charcoal-200 bg-white py-1 text-sm shadow-lg">
+                      {matchesFor(catalog, row.description).map((c, k) => (
+                        <li key={c.id} role="option" aria-selected={k === hi}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => { e.preventDefault(); pick(i, c); }}
+                            onMouseEnter={() => setHi(k)}
+                            className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${k === hi ? "bg-kudu-50" : ""}`}
+                          >
+                            <span className="min-w-0 truncate">
+                              {c.name}
+                              <span className="ml-2 text-xs text-charcoal-400">{[c.kind === "SERVICE" ? "Service" : "Product", c.sku].filter(Boolean).join(" · ")}</span>
+                            </span>
+                            <span className="shrink-0 text-xs tabular-nums text-charcoal-600">{fmt(c.sellPrice, symbol)}{c.unit && c.unit !== "each" ? ` / ${c.unit}` : ""}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {row.stockItemId ? (
+                    <div className="mt-1 flex items-center gap-1 text-xs text-charcoal-500">
+                      <span className="rounded bg-charcoal-100 px-1.5 py-0.5">Inventory: {byId.get(row.stockItemId)?.name ?? "linked item"}</span>
+                      <button type="button" className="px-1 text-charcoal-400 hover:text-kudu-700" title="Unlink from the inventory item" aria-label="Unlink from the inventory item" onClick={() => setRows((r) => r.map((x, j) => (j === i ? { ...x, stockItemId: null } : x)))}>✕</button>
+                    </div>
+                  ) : canAddToCatalog && row.description.trim() ? (
+                    <button
+                      type="button"
+                      className="mt-1 text-xs font-medium text-kudu-700 hover:underline"
+                      onClick={() => setAdding({ row: i, name: row.description.trim().split("\n")[0].slice(0, 200), kind: "SERVICE", sku: "", unit: row.unit, sellPrice: row.unitPrice, costPrice: "", busy: false, error: "" })}
+                    >
+                      + Save to inventory
+                    </button>
+                  ) : null}
                 </td>
                 <td>
                   <input className="input" inputMode="decimal" value={row.quantity} onChange={(e) => update(i, "quantity", e.target.value)} />
@@ -122,6 +214,33 @@ export function LineItemsEditor({
       <button type="button" className="btn-outline mt-3" onClick={() => setRows((r) => [...r, { ...blank }])}>
         + Add line
       </button>
+      {notice && <p role="status" className="mt-2 text-sm text-emerald-700">{notice}</p>}
+      {adding && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => !adding.busy && setAdding(null)}>
+          <div role="dialog" aria-label="Save to inventory" className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 text-sm shadow-2xl" onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); saveToInventory(); } }}>
+            <h3 className="text-lg font-semibold">Save to inventory</h3>
+            <p className="text-charcoal-600">It will be offered on every quotation and invoice from now on.</p>
+            {adding.error && <p className="rounded bg-red-50 px-3 py-2 text-red-700">{adding.error}</p>}
+            <label className="block"><span className="label">Name</span><input autoFocus className="input" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></label>
+            <div className="flex gap-4" role="radiogroup" aria-label="Type">
+              {(["SERVICE", "PRODUCT"] as const).map((k) => (
+                <label key={k} className="flex items-center gap-2"><input type="radio" checked={adding.kind === k} onChange={() => setAdding({ ...adding, kind: k })} className="accent-kudu-600" />{k === "SERVICE" ? "Service (no stock kept)" : "Product (stock is counted)"}</label>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block"><span className="label">Code / SKU</span><input className="input" value={adding.sku} onChange={(e) => setAdding({ ...adding, sku: e.target.value })} /></label>
+              <label className="block"><span className="label">Unit</span><input className="input" value={adding.unit} placeholder="each, hr, m², L" onChange={(e) => setAdding({ ...adding, unit: e.target.value })} /></label>
+              <label className="block"><span className="label">Sell price (excl. VAT)</span><input className="input" inputMode="decimal" value={adding.sellPrice} onChange={(e) => setAdding({ ...adding, sellPrice: e.target.value })} /></label>
+              <label className="block"><span className="label">Cost price (excl. VAT)</span><input className="input" inputMode="decimal" value={adding.costPrice} placeholder="optional" onChange={(e) => setAdding({ ...adding, costPrice: e.target.value })} /></label>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" className="btn-outline" disabled={adding.busy} onClick={() => setAdding(null)}>Cancel</button>
+              <button type="button" className="btn-primary" disabled={adding.busy || !adding.name.trim()} onClick={saveToInventory}>{adding.busy ? "Saving…" : "Save to inventory"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 ml-auto max-w-xs space-y-2 text-sm">
         <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{fmt(subtotal, symbol)}</span></div>

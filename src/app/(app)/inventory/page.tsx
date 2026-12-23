@@ -34,6 +34,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const low = items.filter((i) => i.low);
   const value = items.reduce((s, i) => s + Math.max(0, i.total) * i.costPrice, 0);
   const inactive = await db.stockItem.count({ where: { active: false } });
+  const services = await db.stockItem.findMany({ where: { active: true, kind: "SERVICE" }, orderBy: { name: "asc" } });
 
   return (
     <div>
@@ -97,6 +98,35 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         {inactive > 0 && <p className="px-4 py-2 text-xs text-charcoal-500">{inactive} inactive item{inactive === 1 ? "" : "s"} hidden.</p>}
       </div>
 
+      <div className="card mb-6 overflow-x-auto" id="services">
+        <div className="p-6 pb-2">
+          <SectionTitle>Services</SectionTitle>
+          <p className="text-sm text-charcoal-600">Sold on quotations and invoices; no stock is kept. Products and services both appear when you type a line on a quotation or invoice.</p>
+        </div>
+        {services.length === 0 ? (
+          <Empty>No services yet. Add one below (choose Service), or use “Save to inventory” on a quotation or invoice line.</Empty>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr><th>Service</th><th>Unit</th><th className="text-right">Cost</th><th className="text-right">Sell</th></tr>
+            </thead>
+            <tbody>
+              {services.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    <Link href={`/inventory/${s.id}`} className="font-medium text-kudu-700 hover:underline">{s.name}</Link>
+                    {s.sku && <div className="text-xs text-charcoal-500">{s.sku}</div>}
+                  </td>
+                  <td>{s.unit}</td>
+                  <td className="text-right tabular-nums">{money(s.costPrice, sym)}</td>
+                  <td className="text-right tabular-nums">{money(s.sellPrice, sym)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
       {manage && items.length > 0 && locations.length > 0 && (
         <div className="card mb-6 p-6">
           <SectionTitle>Move stock</SectionTitle>
@@ -106,7 +136,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
       {manage && (
         <div className="card mb-6 p-6">
-          <SectionTitle>Add an item</SectionTitle>
+          <SectionTitle>Add a product or service</SectionTitle>
           <StockItemForm />
         </div>
       )}

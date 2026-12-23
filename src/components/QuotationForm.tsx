@@ -4,6 +4,7 @@ import { CustomerContactPicker } from "./CustomerContactPicker";
 import { saveQuotation } from "@/app/actions/quotations";
 import { addDays, toDateInput } from "@/lib/format";
 import { LineItemsEditor } from "./LineItemsEditor";
+import type { CatalogItem } from "@/lib/catalog";
 import { Field, SectionTitle } from "./ui";
 
 export function QuotationForm({
@@ -12,12 +13,16 @@ export function QuotationForm({
   settings,
   customerId,
   canAddCustomer = false,
+  catalog = [],
+  canAddToCatalog = false,
 }: {
   quotation?: Quotation & { items: QuotationItem[] };
   customers: CustomerWithContacts[];
   settings: Settings;
   customerId?: string;
   canAddCustomer?: boolean;
+  catalog?: CatalogItem[];
+  canAddToCatalog?: boolean;
 }) {
   const q = quotation;
   const today = new Date();
@@ -56,6 +61,8 @@ export function QuotationForm({
           vatRate={q?.vatRate ?? settings.vatRate}
           discount={q?.discount ?? 0}
           symbol={settings.currencySymbol}
+          catalog={catalog}
+          canAddToCatalog={canAddToCatalog}
         />
       </section>
       <section className="grid gap-4 md:grid-cols-2">

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/auth";
 import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
+import { catalogForPicker } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
 import { Flash, PageHeader } from "@/components/ui";
@@ -29,7 +30,7 @@ export default async function EditInvoicePage({
     <div>
       <PageHeader title={`Edit ${invoice.number}`} back={{ href: `/invoices/${id}`, label: invoice.number }} />
       <Flash message={msg} />
-      <InvoiceForm canAddCustomer={can(user, "customers.edit")} invoice={invoice} customers={customers} jobCards={jobCards} settings={settings} />
+      <InvoiceForm canAddCustomer={can(user, "customers.edit")} catalog={await catalogForPicker(db)} canAddToCatalog={can(user, "inventory.manage")} invoice={invoice} customers={customers} jobCards={jobCards} settings={settings} />
     </div>
   );
 }

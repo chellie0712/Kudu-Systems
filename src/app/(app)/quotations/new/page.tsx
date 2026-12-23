@@ -1,6 +1,7 @@
 import { requirePermission } from "@/auth";
 import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
+import { catalogForPicker } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
 import { PageHeader } from "@/components/ui";
@@ -22,7 +23,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
         title="New quotation"
         back={customerId ? { href: `/customers/${customerId}?tab=quotations`, label: "Customer" } : { href: "/quotations", label: "Quotations" }}
       />
-      <QuotationForm canAddCustomer={can(user, "customers.edit")} customers={customers} settings={settings} customerId={customerId} />
+      <QuotationForm canAddCustomer={can(user, "customers.edit")} catalog={await catalogForPicker(db)} canAddToCatalog={can(user, "inventory.manage")} customers={customers} settings={settings} customerId={customerId} />
     </div>
   );
 }

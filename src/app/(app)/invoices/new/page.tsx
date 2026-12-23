@@ -1,6 +1,7 @@
 import { requirePermission } from "@/auth";
 import { can } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
+import { catalogForPicker } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
 import { PageHeader } from "@/components/ui";
@@ -28,7 +29,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         title="New invoice"
         back={customerId ? { href: `/customers/${customerId}?tab=invoices`, label: "Customer" } : { href: "/invoices", label: "Invoices" }}
       />
-      <InvoiceForm canAddCustomer={can(user, "customers.edit")} customers={customers} jobCards={jobCards} settings={settings} customerId={customerId} />
+      <InvoiceForm canAddCustomer={can(user, "customers.edit")} catalog={await catalogForPicker(db)} canAddToCatalog={can(user, "inventory.manage")} customers={customers} jobCards={jobCards} settings={settings} customerId={customerId} />
     </div>
   );
 }
