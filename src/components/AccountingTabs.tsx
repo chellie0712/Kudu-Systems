@@ -7,6 +7,7 @@ const TABS = [
   { href: "/accounting/suppliers", label: "Suppliers" },
   { href: "/accounting/bills", label: "Bills" },
   { href: "/accounting/banking", label: "Banking" },
+  { href: "/accounting/reports", label: "Reports" },
   { href: "/accounting/setup", label: "Setup" },
 ];
 
@@ -18,7 +19,7 @@ export function AccountingTabs({ active }: { active: string }) {
         <Link
           key={t.href}
           href={t.href}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${active === t.href ? "border-kudu-600 text-kudu-700" : "border-transparent text-charcoal-500 hover:text-charcoal-800"}`}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${active === t.href || (t.href === "/accounting/reports" && active.startsWith(t.href)) ? "border-kudu-600 text-kudu-700" : "border-transparent text-charcoal-500 hover:text-charcoal-800"}`}
         >
           {t.label}
         </Link>
