@@ -4,10 +4,11 @@ import { clearOffline, getDrafts } from "@/lib/offlineStore";
 import { forgetThisDevice } from "@/lib/native";
 
 /** Sign-out button that also removes the jobs kept on the phone, warning first about work not sent yet. */
-export function SignOutButton() {
+export function SignOutButton({ variant = "button" }: { variant?: "button" | "menu" }) {
   return (
     <button
-      className="btn-outline py-1.5"
+      role={variant === "menu" ? "menuitem" : undefined}
+      className={variant === "menu" ? "block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-kudu-700 hover:bg-kudu-50" : "btn-outline py-1.5"}
       onClick={async (e) => {
         const form = e.currentTarget.form;
         e.preventDefault();

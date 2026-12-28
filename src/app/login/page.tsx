@@ -35,12 +35,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const inApp = ((await headers()).get("user-agent") ?? "").includes("KuduApp");
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-charcoal-800 p-4">
-      <div className="w-full max-w-sm rounded-xl border-t-4 border-kudu-600 bg-white p-8 shadow-xl">
-        <Image src="/kudu-logo-sm.png" alt="Kudu Systems" width={600} height={389} className="mx-auto mb-6 h-28 w-auto" priority />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-charcoal-900 p-4">
+      <div className="pointer-events-none absolute -top-40 -left-40 h-[32rem] w-[32rem] rounded-full bg-kudu-700/30 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -right-32 -bottom-48 h-[28rem] w-[28rem] rounded-full bg-kudu-600/20 blur-3xl" aria-hidden />
+      <div className="relative w-full max-w-sm rounded-2xl bg-white p-8 shadow-2xl shadow-black/40 ring-1 ring-white/10">
+        <Image src="/kudu-logo-sm.png" alt="Kudu Systems" width={600} height={389} className="mx-auto mb-2 h-24 w-auto" priority />
+        <p className="mb-6 text-center text-sm text-charcoal-500">Sign in to your workspace</p>
         {error && <p className="mb-4 rounded-md bg-kudu-50 p-3 text-sm text-kudu-700">{errors[error] ?? "Sign-in failed. Please try again."}</p>}
         <form
-          className="space-y-3"
+          className="space-y-4"
           action={async (fd: FormData) => {
             "use server";
             const slug = await rememberCompany(fd.get("company"));
