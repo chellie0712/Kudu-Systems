@@ -97,14 +97,14 @@ export default async function CustomersPage({
                 <tr key={c.id}>
                   {canDelete && (
                     <td>
-                      <input type="checkbox" form={BULK_FORM_ID} name="ids" value={c.id} aria-label={`Select ${c.name}`} className="h-4 w-4 accent-kudu-600" />
+                      <input type="checkbox" form={BULK_FORM_ID} name="ids" value={c.id} aria-label={`Select ${c.name}`} className="block accent-kudu-600" />
                     </td>
                   )}
                   <td>
                     <Link href={`/customers/${c.id}`} className="font-semibold text-charcoal-800 hover:text-kudu-600">
                       {c.name}
                     </Link>
-                    <div className="text-xs text-charcoal-500">{[c.type === "BUSINESS" ? "Business" : "Individual", c.branch?.name].filter(Boolean).join(" · ")}</div>
+                    <span className="ml-2 text-xs text-charcoal-400">{[c.type === "BUSINESS" ? "Business" : "Individual", c.branch?.name].filter(Boolean).join(" · ")}</span>
                   </td>
                   <td>{c.contactPerson}</td>
                   <td>{c.phone}</td>
