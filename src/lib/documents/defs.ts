@@ -65,7 +65,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
       "job.areaTreated": ["Area treated", "Kitchen, storeroom"],
       "job.workDone": ["Work done", "Gel bait applied to all cracks and crevices."],
       "job.products": ["Products / active ingredients", "Fipronil 0.05% gel"],
-      "job.warrantyNo": ["Warranty number", "JC-0001"],
+      "job.warrantyNo": ["Warranty number (the invoice number)", "INV-0001"],
       "job.warrantyStart": ["Warranty start", "10 Nov 2026"],
       "job.warrantyEnd": ["Warranty end", "10 Feb 2027"],
       "job.warrantyCovers": ["Warranty covers", "General Pest Control"],

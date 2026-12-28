@@ -38,7 +38,6 @@ export async function applySignOff(db: TenantDb, jc: Pick<JobCard, "id" | "jobDa
       status: JobCardStatus.COMPLETED,
       statusId: null,
       jobDate: jc.jobDate ?? signedAt,
-      warrantyNo: jc.warrantyNo || jc.number,
     },
   });
   await logStatusChange(db, jc.id, before, { status: JobCardStatus.COMPLETED, statusId: null }, `Client sign-off (${input.name.trim()})`);

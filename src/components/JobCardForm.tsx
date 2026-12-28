@@ -181,7 +181,7 @@ export function JobCardForm({
       <NumberedSection n={6} title="WARRANTY DETAILS">
         <div className="space-y-4">
           <Field label="Warranty no.">
-            <input name="warrantyNo" className="input" defaultValue={j?.warrantyNo} placeholder="Defaults to the job no." />
+            <input name="warrantyNo" className="input" defaultValue={j?.warrantyNo} placeholder="Filled in with the invoice no. once the job is invoiced" />
           </Field>
           <WarrantyDates start={toDateInput(j?.warrantyStart)} end={toDateInput(j?.warrantyEnd)} months={settings.warrantyMonths} />
           <div>
