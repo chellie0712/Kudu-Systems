@@ -34,7 +34,7 @@ export default async function ApiPage({ searchParams }: { searchParams: Promise<
       <Flash message={msg} />
       <Flash message={err} tone="error" />
 
-      <div className="card p-6">
+      <div className="card p-5">
         <SectionTitle>API keys</SectionTitle>
         <p className="mb-4 text-sm text-charcoal-500">
           The other system sends the key with each request to <code className="rounded bg-charcoal-50 px-1">{base}/api/v1</code>. A read-only key can see customers, quotations, job cards, invoices and queries

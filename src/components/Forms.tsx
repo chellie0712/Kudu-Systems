@@ -36,11 +36,11 @@ export async function LinkedForms({
     }),
   ]);
   if (forms.length === 0 && submissions.length === 0) {
-    return onJob ? null : <p className="card p-5 text-sm text-charcoal-500">No forms yet. Build one under Forms and set it to be filled in for a customer.</p>;
+    return onJob ? null : <p className="card p-4 text-sm text-charcoal-500">No forms yet. Build one under Forms and set it to be filled in for a customer.</p>;
   }
   const q = new URLSearchParams(link).toString();
   return (
-    <section className={`no-print card p-5 ${className}`}>
+    <section className={`no-print card p-4 ${className}`}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold tracking-wide text-charcoal-700 uppercase">Forms</h2>
         <div className="flex flex-wrap gap-2">

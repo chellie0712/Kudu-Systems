@@ -38,7 +38,7 @@ export function AppShell({
 
   const sidebar = (onNavigate?: () => void) => (
     <>
-      <div className="flex h-20 shrink-0 items-center px-6 py-3">{logo}</div>
+      <div className="flex h-16 shrink-0 items-center px-6 py-2.5">{logo}</div>
       <Nav access={access} badges={badges} onNavigate={onNavigate} />
     </>
   );
@@ -46,7 +46,7 @@ export function AppShell({
   return (
     <div className="min-h-screen md:flex">
       {/* Wide screens: fixed sidebar with its own scroll. */}
-      <aside className="no-print hidden w-64 shrink-0 border-r border-charcoal-100 bg-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-y-auto">
+      <aside className="no-print hidden w-60 shrink-0 border-r border-charcoal-100 bg-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-y-auto">
         {sidebar()}
       </aside>
 
@@ -58,7 +58,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              className="absolute top-6 right-3 cursor-pointer rounded-md p-1.5 text-charcoal-400 hover:bg-charcoal-50 hover:text-charcoal-700"
+              className="absolute top-4 right-3 cursor-pointer rounded-md p-1.5 text-charcoal-400 hover:bg-charcoal-50 hover:text-charcoal-700"
               aria-label="Close menu"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden>
@@ -71,7 +71,7 @@ export function AppShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-charcoal-100 bg-white/85 px-4 backdrop-blur md:px-8">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-charcoal-100 bg-white/85 px-4 backdrop-blur md:px-8">
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
@@ -82,11 +82,11 @@ export function AppShell({
               <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <div className="flex h-11 items-center py-0.5 md:hidden">{logo}</div>
+          <div className="flex h-10 items-center py-0.5 md:hidden">{logo}</div>
           <Breadcrumb access={access} />
           <div className="ml-auto flex items-center gap-2 sm:gap-3">{topBar}</div>
         </header>
-        <main className="print-main w-full min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="print-main w-full min-w-0 flex-1 p-4 sm:p-5 lg:p-6">{children}</main>
       </div>
     </div>
   );
@@ -124,10 +124,10 @@ export function UserMenu({ name, detail, children }: { name: string; detail: str
         aria-haspopup="menu"
         className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 pr-2 pl-1 text-left hover:bg-charcoal-50"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal-800 text-xs font-semibold text-white ring-2 ring-white">{initials || "?"}</span>
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-charcoal-800 text-[11px] font-semibold text-white ring-2 ring-white">{initials || "?"}</span>
         <span className="hidden leading-tight sm:block">
-          <span className="block text-sm font-medium text-charcoal-800">{name}</span>
-          <span className="block text-xs text-charcoal-400">{detail}</span>
+          <span className="block text-[13px] font-medium text-charcoal-800">{name}</span>
+          <span className="block text-[11px] text-charcoal-400">{detail}</span>
         </span>
         <svg className="hidden h-4 w-4 text-charcoal-400 sm:block" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
@@ -152,7 +152,7 @@ function Breadcrumb({ access }: { access: Access }) {
   const trail = menuTrail(access, path);
   if (!trail) return null;
   return (
-    <div className="hidden items-center gap-2 text-sm md:flex">
+    <div className="hidden items-center gap-2 text-[13px] md:flex">
       {trail.section && (
         <>
           <span className="text-charcoal-400">{trail.section}</span>

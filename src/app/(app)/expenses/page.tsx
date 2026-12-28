@@ -142,7 +142,7 @@ export default async function ExpensesPage({
         )}
       </div>
 
-      <div id="ad-spend" className="card p-5">
+      <div id="ad-spend" className="card p-4">
         <SectionTitle>Other advertising (not Google Ads)</SectionTitle>
         <p className="mb-3 text-sm text-charcoal-500">
           Google Ads spend comes in automatically. Enter spend on other channels here (for example a month of Facebook ads as one line) so the Marketing report can work out their cost per lead.

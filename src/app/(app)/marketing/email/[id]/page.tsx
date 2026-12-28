@@ -163,7 +163,7 @@ export default async function CampaignPage({
         {isDraft && mayEdit ? (
           <CampaignForm campaign={c} branches={branches.map((b) => ({ id: b.id, name: b.name }))} />
         ) : (
-          <div className="card p-6 text-sm">
+          <div className="card p-5 text-sm">
             <SectionTitle>Email</SectionTitle>
             <dl className="space-y-3">
               <div><dt className="label">Subject</dt><dd>{c.subject}</dd></div>

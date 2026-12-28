@@ -20,7 +20,7 @@ export function MonthBars({
   const top = Math.max(max, 1);
   const total = months.reduce((s, m) => s + (values.get(m) ?? 0), 0);
   return (
-    <figure className="card p-5">
+    <figure className="card p-4">
       <figcaption className="mb-1 flex items-baseline justify-between gap-2">
         <span className="text-sm font-bold text-charcoal-700">{title}</span>
         <span className="text-sm font-semibold tabular-nums text-charcoal-800">{format(total)}</span>

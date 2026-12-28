@@ -151,7 +151,7 @@ export function CustomerAssetsTab({ customerId, assets, canEdit, canDelete }: { 
         )}
       </div>
       {canEdit && (
-        <div className="card p-6">
+        <div className="card p-5">
           <SectionTitle>Add an asset</SectionTitle>
           <form action={saveAsset} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="customerId" value={customerId} />

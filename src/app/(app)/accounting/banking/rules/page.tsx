@@ -36,7 +36,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
         <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="withVat" /> includes VAT</label>
         <div className="lg:col-span-5"><button className="btn-primary">+ Add rule</button></div>
       </form>
-      <div className="card p-5">
+      <div className="card p-4">
         <SectionTitle>Rules</SectionTitle>
         {rules.length === 0 ? (
           <Empty>No rules yet. You can also make one while posting a line.</Empty>

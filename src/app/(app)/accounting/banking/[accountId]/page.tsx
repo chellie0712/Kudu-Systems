@@ -89,7 +89,7 @@ export default async function BankAccountPage({ params, searchParams }: { params
       </div>
 
       {lines.length === 0 ? (
-        <div className="card p-5"><Empty>{view === "todo" ? "Nothing to do: every imported line is matched." : "No statement lines yet. Import a statement."}</Empty></div>
+        <div className="card p-4"><Empty>{view === "todo" ? "Nothing to do: every imported line is matched." : "No statement lines yet. Import a statement."}</Empty></div>
       ) : (
         <div className="space-y-3">
           {lines.map((l) => {

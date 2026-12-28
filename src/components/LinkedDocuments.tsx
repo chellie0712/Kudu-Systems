@@ -41,7 +41,7 @@ export async function LinkedDocuments({
   ]);
   if (!templates.length && !docs.length) return null;
   return (
-    <section className={`no-print card p-5 ${className}`}>
+    <section className={`no-print card p-4 ${className}`}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold tracking-wide text-charcoal-700 uppercase">Documents</h2>
         {templates.length > 0 && (

@@ -95,7 +95,7 @@ export default async function SignOffPage({ params, searchParams }: { params: Pr
           </div>
         ) : (
           <>
-            <section className="card p-5">
+            <section className="card p-4">
               <h2 className="mb-1 text-xs font-bold tracking-wide text-kudu-700 uppercase">Work carried out</h2>
               <Row k="Site" v={j.siteAddress} />
               <Row k="Technician" v={j.technician} />
@@ -114,7 +114,7 @@ export default async function SignOffPage({ params, searchParams }: { params: Pr
             </section>
 
             {lines(settings.warrantyTerms).length > 0 && (
-              <details className="card p-5">
+              <details className="card p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-kudu-600">Read the warranty terms &amp; conditions</summary>
                 <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-relaxed">
                   {lines(settings.warrantyTerms).map((t) => <li key={t}>{t}</li>)}

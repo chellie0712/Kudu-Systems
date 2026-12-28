@@ -44,7 +44,7 @@ export default async function BankingPage({ searchParams }: { searchParams: Prom
             const ledger = (s?.debit ?? 0) - (s?.credit ?? 0);
             const open = todo.find((t) => t.accountId === a.id)?._count ?? 0;
             return (
-              <div key={a.id} className="card p-5">
+              <div key={a.id} className="card p-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <Link href={`/accounting/banking/${a.id}`} className="text-lg font-semibold text-charcoal-800 hover:text-kudu-600">{a.code} {a.name}</Link>
                   {open > 0 && <span className="rounded-full bg-kudu-600 px-2 text-xs font-semibold text-white">{open} to do</span>}

@@ -47,7 +47,7 @@ export default async function FillFormPage({ params, searchParams }: { params: P
           <button className="btn-primary">Continue</button>
         </form>
       ) : (
-        <div className="card p-6">
+        <div className="card p-5">
           {(jobCard || customer) && form.description && <p className="mb-4 text-sm text-charcoal-600">{form.description}</p>}
           <FormRenderer
             fields={parseFields(form.fields)}

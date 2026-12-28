@@ -100,7 +100,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
       )}
 
       {manage && (
-        <form action={createForm} className="card p-5">
+        <form action={createForm} className="card p-4">
           <SectionTitle>New form</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Start from">

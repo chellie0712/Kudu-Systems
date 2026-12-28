@@ -25,7 +25,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
       <div className="max-w-4xl">
         <PageHeader title="Accounting" subtitle="The company's books: general ledger, journals and trial balance." />
         <AccountingTabs active="/accounting" />
-        <div className="card p-6">
+        <div className="card p-5">
           <SectionTitle>The books are not set up yet</SectionTitle>
           <p className="mb-4 text-sm text-charcoal-600">
             Pick the date the books start and your financial year end. Kudu then adds a South African chart of accounts and posts every invoice, payment and expense from that date

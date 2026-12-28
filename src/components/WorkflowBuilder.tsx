@@ -47,7 +47,7 @@ function Select({ value, onChange, options, label, className = "" }: { value: st
 
 function Step({ word, title, children }: { word: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="card p-5">
+    <section className="card p-4">
       <div className="mb-3 flex items-baseline gap-3">
         <span className="rounded-md bg-charcoal-800 px-2 py-0.5 text-xs font-bold tracking-wide text-white uppercase">{word}</span>
         <h2 className="text-sm font-semibold text-charcoal-700">{title}</h2>

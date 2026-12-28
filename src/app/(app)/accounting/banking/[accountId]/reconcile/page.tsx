@@ -84,7 +84,7 @@ export default async function ReconcilePage({ params, searchParams }: { params: 
       )}
 
       {past.length > 0 && (
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Saved reconciliations</SectionTitle>
           <ul className="space-y-1 text-sm">
             {past.map((p) => (

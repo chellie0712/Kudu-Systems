@@ -60,7 +60,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
       </div>
 
       {(awaiting.length > 0 || unpaid.length > 0) && (
-        <section className="card p-5">
+        <section className="card p-4">
           <SectionTitle>Needs your attention</SectionTitle>
           <ul className="divide-y divide-charcoal-100 text-sm">
             {awaiting.map((q) => (
@@ -86,7 +86,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card p-5">
+        <section className="card p-4">
           <SectionTitle>Upcoming visits</SectionTitle>
           {upcoming.length === 0 ? (
             <p className="text-sm text-charcoal-500">No visits booked.</p>
@@ -104,7 +104,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
             </ul>
           )}
         </section>
-        <section className="card p-5">
+        <section className="card p-4">
           <SectionTitle>Recent services</SectionTitle>
           {recent.length === 0 ? (
             <p className="text-sm text-charcoal-500">No completed services yet.</p>

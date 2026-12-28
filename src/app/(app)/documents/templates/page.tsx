@@ -41,7 +41,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
           </table>
         )}
       </div>
-      <div className="card p-5">
+      <div className="card p-4">
         <SectionTitle>Add a template</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2">
           {STARTERS.map((s) => (

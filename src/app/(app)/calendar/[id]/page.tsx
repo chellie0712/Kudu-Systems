@@ -21,7 +21,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       <PageHeader title={event.title} back={{ href: "/calendar", label: "Calendar" }} />
       <Flash message={msg} />
       <Flash message={err} tone="error" />
-      <div className="card p-6">
+      <div className="card p-5">
         <EventForm event={event} customers={customers} returnTo={`/calendar/${id}`} />
       </div>
       <form action={deleteEvent} className="mt-4 text-right">

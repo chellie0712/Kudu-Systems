@@ -114,7 +114,7 @@ export default async function WorkflowsPage({ searchParams }: { searchParams: Pr
       </div>
 
       {recent.length > 0 && (
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Recent activity</SectionTitle>
           <ul className="divide-y divide-charcoal-100 text-sm">
             {recent.map((r) => (

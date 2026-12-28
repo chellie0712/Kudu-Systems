@@ -152,7 +152,7 @@ export default async function TaskSettingsPage({ searchParams }: { searchParams:
         </p>
       </div>
 
-      <div className="card p-6">
+      <div className="card p-5">
         <SectionTitle>Escalation</SectionTitle>
         <form action={saveTaskSettings} className="grid gap-3 sm:grid-cols-6">
           <label className="block sm:col-span-2">
