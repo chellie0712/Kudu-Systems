@@ -12,6 +12,7 @@ import { deleteEvent } from "@/app/actions/calendar";
 import { Empty, Flash, PageHeader, SectionTitle } from "@/components/ui";
 import { InvoiceTable, JobCardTable, QuotationTable } from "@/components/DocTables";
 import { EventForm } from "@/components/EventForm";
+import { DirectionsLink } from "@/components/Directions";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { CustomerAssetsTab } from "@/components/Assets";
 import { QueryTable } from "@/components/Queries";
@@ -340,7 +341,7 @@ function EventList({
   events,
   returnTo,
 }: {
-  events: { id: string; title: string; start: Date; end: Date; allDay: boolean; location: string; jobCardId: string | null; googleEventId: string | null }[];
+  events: { id: string; title: string; start: Date; end: Date; allDay: boolean; location: string; locationLat: number | null; locationLng: number | null; locationPlaceId: string; jobCardId: string | null; googleEventId: string | null }[];
   returnTo: string;
 }) {
   if (!events.length) return <Empty>No events.</Empty>;
@@ -354,9 +355,9 @@ function EventList({
             </Link>
             <div className="text-charcoal-500">
               {e.allDay ? `${fmtDate(e.start)} · all day` : `${fmtDateTime(e.start)} – ${fmtTime(e.end)}`}
-              {e.location && ` · ${e.location}`}
               {e.googleEventId && " · Google"}
             </div>
+            {e.location && <DirectionsLink className="mt-0.5" place={{ address: e.location, lat: e.locationLat, lng: e.locationLng, placeId: e.locationPlaceId }} />}
           </div>
           {!e.jobCardId && (
             <form action={deleteEvent}>

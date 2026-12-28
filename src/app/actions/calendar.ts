@@ -18,6 +18,17 @@ function back(fd: FormData, fallback: string) {
   return to.startsWith("/") ? to : fallback;
 }
 
+/** A location's spot on the map, kept only when there is an address and the numbers are real coordinates. */
+function mapPoint(address: string, lat: number | null, lng: number | null, placeId: string) {
+  const ok = Boolean(address.trim()) && lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return {
+    locationLat: ok ? lat : null,
+    locationLng: ok ? lng : null,
+    locationPlaceId: address.trim() && /^[A-Za-z0-9_-]{1,300}$/.test(placeId) ? placeId : "",
+  };
+}
+const num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+
 function withMsg(path: string, params: string) {
   return `${path}${path.includes("?") ? "&" : "?"}${params}`;
 }
@@ -46,6 +57,7 @@ export async function saveEvent(fd: FormData) {
     title: str(fd, "title") || "(no title)",
     description: str(fd, "description"),
     location: str(fd, "location"),
+    ...mapPoint(str(fd, "location"), num(str(fd, "locationLat")), num(str(fd, "locationLng")), str(fd, "locationPlaceId")),
     start,
     end,
     allDay,
@@ -94,6 +106,9 @@ const eventInput = z.object({
   title: z.string().trim().max(300),
   description: z.string().max(10_000).default(""),
   location: z.string().trim().max(500).default(""),
+  locationLat: z.number().min(-90).max(90).nullable().default(null),
+  locationLng: z.number().min(-180).max(180).nullable().default(null),
+  locationPlaceId: z.string().max(300).regex(/^[A-Za-z0-9_-]*$/).default(""),
   start: z.string().datetime(),
   end: z.string().datetime(),
   allDay: z.boolean(),
@@ -138,6 +153,8 @@ export async function saveCalendarEvent(raw: CalendarEventInput): Promise<Calend
     title: v.title || "(no title)",
     description: v.description,
     location: v.location,
+    // Coordinates only with an address: a cleared location drops its map link too.
+    ...mapPoint(v.location, v.locationLat, v.locationLng, v.locationPlaceId),
     start,
     end,
     allDay: v.allDay,

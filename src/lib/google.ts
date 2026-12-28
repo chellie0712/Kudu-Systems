@@ -177,7 +177,9 @@ export async function pullFromGoogle(): Promise<{ imported: number; updated: num
         googleUpdatedAt: item.updated ? new Date(item.updated) : new Date(),
       };
       if (existing) {
-        await db.calendarEvent.update({ where: { id: existing.id }, data });
+        // The address was changed in Google: the map spot picked in Kudu no longer fits it.
+        const moved = existing.location !== data.location ? { locationLat: null, locationLng: null, locationPlaceId: "" } : {};
+        await db.calendarEvent.update({ where: { id: existing.id }, data: { ...data, ...moved } });
         stats.updated++;
       } else if (priv.kuduEventId && (await db.calendarEvent.findUnique({ where: { id: priv.kuduEventId } }))) {
         await db.calendarEvent.update({ where: { id: priv.kuduEventId }, data: { ...data, googleEventId: item.id } });

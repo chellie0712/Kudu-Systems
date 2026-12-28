@@ -733,6 +733,10 @@ model CalendarEvent {
   title            String
   description      String    @default("")
   location         String    @default("")
+  // Set when the location was picked from the map search: exact spot for directions (Google Maps / Waze).
+  locationLat      Float?
+  locationLng      Float?
+  locationPlaceId  String    @default("") // Google place id, "" if typed by hand or found without Google
   start            DateTime
   end              DateTime
   allDay           Boolean   @default(false)
