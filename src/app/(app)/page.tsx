@@ -28,14 +28,14 @@ async function TasksBanner({ db, user }: { db: TenantDb; user: AppUser }) {
   return (
     <>
       {t.escalated > 0 && (
-        <Link href="/tasks?view=escalated" className="mb-4 block rounded-md border border-kudu-200 bg-kudu-50 p-3 text-sm font-medium text-kudu-800 hover:bg-kudu-100">
+        <Link href="/tasks?view=escalated" className="mb-4 block rounded-lg border border-kudu-200 bg-kudu-50 p-3 text-sm font-medium text-kudu-800 hover:bg-kudu-100">
           {t.escalated} overdue task{t.escalated === 1 ? " was" : "s were"} escalated to you →
         </Link>
       )}
       {t.open > 0 && (
         <Link
           href={t.overdue ? "/tasks?view=overdue" : "/tasks"}
-          className={`mb-4 block rounded-md border p-3 text-sm font-medium ${t.overdue ? "border-kudu-200 bg-kudu-50 text-kudu-800 hover:bg-kudu-100" : "border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100"}`}
+          className={`mb-4 block rounded-lg border p-3 text-sm font-medium ${t.overdue ? "border-kudu-200 bg-kudu-50 text-kudu-800 hover:bg-kudu-100" : "border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100"}`}
         >
           You have {t.open} open task{t.open === 1 ? "" : "s"}
           {t.overdue ? `, ${t.overdue} overdue` : ""} →
@@ -119,18 +119,18 @@ export default async function Dashboard() {
         }
       />
       {awaitingApproval > 0 && (
-        <Link href="/approvals" className="mb-4 block rounded-md border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900 hover:bg-amber-100">
+        <Link href="/approvals" className="mb-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900 hover:bg-amber-100">
           {awaitingApproval} item{awaitingApproval === 1 ? " is" : "s are"} waiting for your approval →
         </Link>
       )}
       <TasksBanner db={db} user={user} />
       {stuckJobs > 0 && (
-        <Link href="/monitor#stuck" className="mb-4 block rounded-md border border-kudu-200 bg-kudu-50 p-3 text-sm font-medium text-kudu-800 hover:bg-kudu-100">
+        <Link href="/monitor#stuck" className="mb-4 block rounded-lg border border-kudu-200 bg-kudu-50 p-3 text-sm font-medium text-kudu-800 hover:bg-kudu-100">
           {stuckJobs} job{stuckJobs === 1 ? " looks" : "s look"} stuck. See the process monitor →
         </Link>
       )}
       {acceptedOnline.length > 0 && (
-        <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
           <span className="font-semibold">Accepted online, not booked yet:</span>{" "}
           {acceptedOnline.map((q, i) => (
             <span key={q.id}>
@@ -141,23 +141,27 @@ export default async function Dashboard() {
         </div>
       )}
       {queryCounts && queryCounts[0] > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-charcoal-200 bg-white p-3 text-sm">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-charcoal-200 bg-white p-3 text-sm">
           <Link href="/queries?view=open" className="font-medium hover:text-kudu-600">{queryCounts[0]} open quer{queryCounts[0] === 1 ? "y" : "ies"}</Link>
           {queryCounts[1] > 0 && <Link href="/queries?view=overdue" className="font-semibold text-kudu-700 hover:underline">{queryCounts[1]} overdue</Link>}
           {queryCounts[2] > 0 && <Link href="/queries?view=mine" className="text-charcoal-600 hover:text-kudu-600">{queryCounts[2]} assigned to you</Link>}
         </div>
       )}
       {lowStock.length > 0 && (
-        <Link href="/inventory?show=low" className="mb-4 block rounded-md border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900 hover:bg-amber-100">
+        <Link href="/inventory?show=low" className="mb-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900 hover:bg-amber-100">
           Low stock: {lowStock.slice(0, 5).map((i) => i.name).join(", ")}
           {lowStock.length > 5 && ` and ${lowStock.length - 5} more`} →
         </Link>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="card border-l-4 border-l-kudu-600 p-5 hover:shadow-md">
-            <div className="text-xs font-semibold uppercase tracking-wide text-charcoal-500">{s.label}</div>
-            <div className="mt-1 text-2xl font-bold">{s.value}</div>
+          <Link key={s.label} href={s.href} className="card group relative overflow-hidden p-4 transition-shadow hover:shadow-md sm:p-5">
+            <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
+            <div className="flex items-center justify-between text-[13px] font-medium text-charcoal-500">
+              {s.label}
+              <span className="text-charcoal-300 transition-colors group-hover:text-kudu-600" aria-hidden>→</span>
+            </div>
+            <div className="mt-2 text-xl leading-tight sm:text-[26px] font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
             {s.sub && <div className="mt-1 text-sm font-medium text-kudu-600">{s.sub}</div>}
           </Link>
         ))}
@@ -247,14 +251,16 @@ async function TechnicianHome({ user, db }: { user: AppUser; db: TenantDb }) {
         actions={<Link href="/calendar" className="btn-outline">My calendar</Link>}
       />
       <TasksBanner db={db} user={user} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
-        <Link href="/job-cards" className="card border-l-4 border-l-kudu-600 p-5 hover:shadow-md">
-          <div className="text-xs font-semibold uppercase tracking-wide text-charcoal-500">My open jobs</div>
-          <div className="mt-1 text-2xl font-bold">{open.length}</div>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
+        <Link href="/job-cards" className="card relative overflow-hidden p-4 hover:shadow-md sm:p-5">
+          <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
+          <div className="text-[13px] font-medium text-charcoal-500">My open jobs</div>
+          <div className="mt-2 text-xl font-semibold tracking-tight text-charcoal-900 tabular-nums sm:text-[26px]">{open.length}</div>
         </Link>
-        <Link href="/job-cards?status=COMPLETED" className="card border-l-4 border-l-kudu-600 p-5 hover:shadow-md">
-          <div className="text-xs font-semibold uppercase tracking-wide text-charcoal-500">Completed in the last 7 days</div>
-          <div className="mt-1 text-2xl font-bold">{done}</div>
+        <Link href="/job-cards?status=COMPLETED" className="card relative overflow-hidden p-4 hover:shadow-md sm:p-5">
+          <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
+          <div className="text-[13px] font-medium text-charcoal-500">Completed in the last 7 days</div>
+          <div className="mt-2 text-xl font-semibold tracking-tight text-charcoal-900 tabular-nums sm:text-[26px]">{done}</div>
         </Link>
       </div>
       <OfflineAgent />

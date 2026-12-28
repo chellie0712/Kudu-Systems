@@ -14,13 +14,16 @@ export function PageHeader({
   return (
     <div className="no-print mb-6">
       {back && (
-        <Link href={back.href} className="mb-2 inline-block text-sm text-charcoal-500 hover:text-kudu-600">
-          ← {back.label}
+        <Link href={back.href} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-charcoal-500 hover:text-kudu-700">
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+          </svg>
+          {back.label}
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-charcoal-800">{title}</h1>
+          <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-charcoal-900">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-charcoal-500">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -30,24 +33,24 @@ export function PageHeader({
 }
 
 const statusColours: Record<string, string> = {
-  DRAFT: "bg-charcoal-100 text-charcoal-600",
-  SENT: "bg-sky-100 text-sky-800",
-  ACCEPTED: "bg-emerald-100 text-emerald-800",
-  DECLINED: "bg-kudu-100 text-kudu-700",
-  EXPIRED: "bg-amber-100 text-amber-800",
-  SCHEDULED: "bg-sky-100 text-sky-800",
-  IN_PROGRESS: "bg-amber-100 text-amber-800",
-  COMPLETED: "bg-emerald-100 text-emerald-800",
-  CANCELLED: "bg-charcoal-100 text-charcoal-500 line-through",
-  PARTIALLY_PAID: "bg-amber-100 text-amber-800",
-  PAID: "bg-emerald-100 text-emerald-800",
-  OVERDUE: "bg-kudu-600 text-white",
+  DRAFT: "bg-charcoal-50 text-charcoal-600 ring-charcoal-200",
+  SENT: "bg-sky-50 text-sky-700 ring-sky-200",
+  ACCEPTED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  DECLINED: "bg-kudu-50 text-kudu-700 ring-kudu-200",
+  EXPIRED: "bg-amber-50 text-amber-800 ring-amber-200",
+  SCHEDULED: "bg-sky-50 text-sky-700 ring-sky-200",
+  IN_PROGRESS: "bg-amber-50 text-amber-800 ring-amber-200",
+  COMPLETED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  CANCELLED: "bg-charcoal-50 text-charcoal-500 ring-charcoal-200 line-through",
+  PARTIALLY_PAID: "bg-amber-50 text-amber-800 ring-amber-200",
+  PAID: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  OVERDUE: "bg-kudu-600 text-white ring-kudu-600",
 };
 
 export function StatusBadge({ status }: { status: string }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusColours[status] ?? "bg-charcoal-100"}`}>
-      {status.replace(/_/g, " ")}
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap capitalize ring-1 ring-inset ${statusColours[status] ?? "bg-charcoal-50 text-charcoal-600 ring-charcoal-200"}`}>
+      {status.replace(/_/g, " ").toLowerCase()}
     </span>
   );
 }
@@ -74,15 +77,18 @@ export function Field({
 }
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-3 border-b border-charcoal-100 pb-2 text-sm font-bold uppercase tracking-wide text-kudu-600">{children}</h2>;
+  return <h2 className="mb-4 flex items-center gap-2 text-[15px] font-semibold text-charcoal-900">
+      <span className="h-4 w-1 rounded-full bg-kudu-600" aria-hidden />
+      {children}
+    </h2>;
 }
 
 export function Flash({ message, tone = "ok" }: { message?: string; tone?: "ok" | "error" }) {
   if (!message) return null;
   return (
     <div
-      className={`no-print mb-4 rounded-md p-3 text-sm ${
-        tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-kudu-50 text-kudu-700"
+      className={`no-print mb-4 rounded-lg p-3 text-sm ring-1 ring-inset ${
+        tone === "ok" ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-kudu-50 text-kudu-700 ring-kudu-200"
       }`}
     >
       {message}

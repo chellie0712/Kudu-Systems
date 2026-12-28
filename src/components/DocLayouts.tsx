@@ -241,7 +241,7 @@ function Classic({ doc, style, logo }: Props) {
           )}
         </tbody>
       </table>
-      <NotesTerms doc={doc} labelClass="label" />
+      <NotesTerms doc={doc} labelClass="mb-1 block text-xs font-semibold tracking-wide text-charcoal-500 uppercase" />
       {showBank(doc, style) && (
         <div className="rounded-md bg-charcoal-50 p-4 text-sm break-inside-avoid">
           <div className={label}>Banking details</div>

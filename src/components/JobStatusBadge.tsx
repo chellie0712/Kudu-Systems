@@ -6,6 +6,6 @@ import { StatusBadge } from "./ui";
 export function JobStatusBadge({ status, custom }: { status: JobCardStatus; custom?: Pick<JobStatus, "name" | "colour"> | null }) {
   if (!custom) return <StatusBadge status={status} />;
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${colourClass(custom.colour)}`}>{custom.name}</span>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${colourClass(custom.colour)}`}>{custom.name}</span>
   );
 }

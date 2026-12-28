@@ -5,13 +5,17 @@
   --color-kudu-50: #fbf1f3;
   --color-kudu-100: #f5dbe0;
   --color-kudu-200: #ebb4bf;
+  --color-kudu-300: #dc8a9c;
+  --color-kudu-400: #c95270;
   --color-kudu-500: #b3203f;
   --color-kudu-600: #9b1530; /* primary crimson */
   --color-kudu-700: #7f0f26;
   --color-kudu-800: #5f0b1c;
+  --color-kudu-900: #430713;
   --color-charcoal-50: #f4f5f7;
   --color-charcoal-100: #e6e8ec;
   --color-charcoal-200: #cdd1d8;
+  --color-charcoal-300: #b9bec8;
   --color-charcoal-400: #8a93a3;
   --color-charcoal-500: #5d6676;
   --color-charcoal-600: #3f4756;
@@ -22,45 +26,69 @@
 }
 
 body {
-  background: var(--color-charcoal-50);
+  background: #f7f7f8;
   color: var(--color-charcoal-800);
+  font-feature-settings: "cv11", "ss01";
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.011em;
+}
+
+::selection {
+  background: var(--color-kudu-100);
 }
 
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50;
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-kudu-200 focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-kudu-600 text-white hover:bg-kudu-700;
+  @apply btn bg-kudu-600 text-white shadow-sm shadow-kudu-900/20 hover:bg-kudu-700;
 }
 @utility btn-dark {
-  @apply btn bg-charcoal-800 text-white hover:bg-charcoal-900;
+  @apply btn bg-charcoal-800 text-white shadow-sm hover:bg-charcoal-900;
 }
 @utility btn-outline {
-  @apply btn border border-charcoal-200 bg-white text-charcoal-700 hover:bg-charcoal-50;
+  @apply btn border border-charcoal-200 bg-white text-charcoal-700 shadow-xs hover:border-charcoal-300 hover:bg-charcoal-50;
 }
 @utility btn-danger {
-  @apply btn border border-kudu-200 bg-white text-kudu-700 hover:bg-kudu-50;
+  @apply btn border border-kudu-200 bg-white text-kudu-700 shadow-xs hover:bg-kudu-50;
 }
 @utility card {
-  @apply rounded-lg border border-charcoal-100 bg-white shadow-sm;
+  @apply rounded-xl border border-charcoal-100 bg-white shadow-[0_1px_2px_rgb(21_26_34/0.04),0_1px_3px_rgb(21_26_34/0.04)];
 }
 @utility label {
-  @apply mb-1 block text-xs font-semibold tracking-wide text-charcoal-500 uppercase;
+  @apply mb-1.5 block text-[13px] font-medium text-charcoal-600;
 }
 @utility input {
-  @apply w-full rounded-md border border-charcoal-200 bg-white px-3 py-2 text-sm text-charcoal-800 placeholder:text-charcoal-400 focus:border-kudu-600 focus:ring-2 focus:ring-kudu-100 focus:outline-none;
+  @apply w-full rounded-lg border border-charcoal-200 bg-white px-3 py-2 text-sm text-charcoal-800 shadow-xs transition-colors placeholder:text-charcoal-400 hover:border-charcoal-300 focus:border-kudu-500 focus:ring-3 focus:ring-kudu-100 focus:outline-none disabled:bg-charcoal-50 disabled:text-charcoal-500;
 }
 @utility table {
   @apply w-full text-left text-sm;
   & th {
-    @apply border-b border-charcoal-100 bg-charcoal-50 px-3 py-2 text-xs font-semibold tracking-wide text-charcoal-500 uppercase;
+    @apply border-b border-charcoal-100 bg-charcoal-50/70 px-3 py-2.5 text-[11px] font-semibold tracking-[0.06em] text-charcoal-500 uppercase;
   }
   & td {
-    @apply border-b border-charcoal-100 px-3 py-2.5 align-top;
+    @apply border-b border-charcoal-100 px-3 py-3 align-top;
+  }
+  & tbody tr:last-child td {
+    @apply border-b-0;
   }
   & tbody tr:hover td {
-    @apply bg-charcoal-50/60;
+    @apply bg-kudu-50/40;
   }
+}
+
+/* Phone menu slides in from the left. */
+@keyframes menu-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.menu-drawer {
+  animation: menu-in 180ms ease-out;
 }
 
 /* Quotation/invoice layouts keep their colour fills when printed or saved as PDF. */
