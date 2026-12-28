@@ -21,6 +21,10 @@ export type CalItem = {
   text: string;
   color: string; // the event's own colour key, "" = the calendar's
   location: string;
+  /** Exact spot when the location was picked from the map search. */
+  locationLat: number | null;
+  locationLng: number | null;
+  locationPlaceId: string;
   description: string;
   customerId: string | null;
   customerName: string;
@@ -98,6 +102,9 @@ export async function loadCalendar(db: TenantDb, user: AppUser, opts: { from: Da
       text: own?.text ?? cal(calendar).text,
       color: e.color,
       location: e.location,
+      locationLat: e.locationLat,
+      locationLng: e.locationLng,
+      locationPlaceId: e.locationPlaceId,
       description: e.description,
       customerId: e.customerId,
       customerName: e.customer?.name ?? "",
@@ -162,6 +169,9 @@ function readOnly(key: string, title: string, calendar: CalendarKey, c: { bg: st
     text: c.text,
     color: "",
     location: "",
+    locationLat: null,
+    locationLng: null,
+    locationPlaceId: "",
     description: "",
     customerId: null,
     customerName: "",

@@ -5,6 +5,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EVENT_COLORS, CALENDARS } from "@/lib/calendar/colors";
+import { DirectionsLink } from "@/components/Directions";
+import { LocationInput } from "@/components/LocationInput";
 import { DAY, wallOfKey } from "@/lib/calendar/time";
 import { applyPreset, presetLabels, type Draft } from "./draft";
 import { coversDay, fmtWallDate, fmtWallTime, whenText, type WItem } from "./shared";
@@ -126,7 +128,7 @@ export function Details({ item, at, onClose, onEdit, onDelete, onDuplicate }: { 
         {item.assignedName && <Row icon={ICON.person}>{item.calendar === "jobs" ? "Technician: " : item.calendar === "leave" ? "" : "Assigned to "}{item.assignedName}</Row>}
         {item.location && (
           <Row icon={ICON.pin}>
-            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`} target="_blank" rel="noreferrer" className="text-kudu-700 hover:underline">{item.location}</a>
+            <DirectionsLink place={{ address: item.location, lat: item.locationLat, lng: item.locationLng, placeId: item.locationPlaceId }} />
           </Row>
         )}
         {item.description && <Row icon={ICON.text}><span className="whitespace-pre-wrap">{item.description}</span></Row>}
@@ -360,7 +362,10 @@ export function EventEditor({
             </Field>
           )}
           <Field icon={ICON.pin} label="Location">
-            <input aria-label="Location" value={d.location} onChange={(e) => up({ location: e.target.value })} placeholder="Add location" className="input" />
+            <LocationInput
+              value={{ address: d.location, lat: d.locationLat, lng: d.locationLng, placeId: d.locationPlaceId }}
+              onChange={(p) => up({ location: p.address, locationLat: p.lat, locationLng: p.lng, locationPlaceId: p.placeId })}
+            />
           </Field>
           <Field icon={ICON.text} label="Description">
             <textarea aria-label="Description" value={d.description} onChange={(e) => up({ description: e.target.value })} placeholder="Add description" rows={4} className="input" />

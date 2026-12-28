@@ -23,6 +23,9 @@ export type Draft = {
   customerId: string;
   assignedToId: string;
   location: string;
+  locationLat: number | null;
+  locationLng: number | null;
+  locationPlaceId: string;
   description: string;
   color: string;
   /** Editing an occurrence of a repeating event. */
@@ -54,6 +57,9 @@ export function draftFromRange(r: NewRange, assignedToId = ""): Draft {
     customerId: "",
     assignedToId,
     location: "",
+    locationLat: null,
+    locationLng: null,
+    locationPlaceId: "",
     description: "",
     color: "",
     wasRepeating: false,
@@ -88,6 +94,9 @@ export function draftFromItem(i: WItem): Draft {
     customerId: i.customerId ?? "",
     assignedToId: i.assignedToId ?? "",
     location: i.location,
+    locationLat: i.locationLat,
+    locationLng: i.locationLng,
+    locationPlaceId: i.locationPlaceId,
     description: i.description,
     color: i.color,
     occurrenceStart: i.seriesStart ? i.start : undefined,
@@ -157,6 +166,9 @@ export function draftToInput(d: Draft, tz: string, scope: "this" | "following" |
     title: d.title.trim(),
     description: d.description,
     location: d.location,
+    locationLat: d.locationLat,
+    locationLng: d.locationLng,
+    locationPlaceId: d.locationPlaceId,
     start: t.start.toISOString(),
     end: t.end.toISOString(),
     allDay: d.allDay,

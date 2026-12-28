@@ -18,7 +18,7 @@ Customer management and job workflow for Kudu Systems: customer profiles with qu
 | **Customer portal** | `/portal`: a customer's contacts sign in (company code + email + password, kept apart from staff logins) to see sent quotations and accept or decline them, booked visits, completed job cards / service warranties (printable), sent invoices with payments and banking details, and to log queries or re-service requests. Staff give access on the customer's **Portal** tab, which makes a one-time link (valid 14 days) to send by WhatsApp or email; the customer opens it and chooses a password. The same button makes a password-reset link. Drafts, cancelled documents, internal query notes and other customers are never shown. |
 | **Offline mode** | Technicians can add the app to their phone's home screen. While they have signal, their open jobs are kept on the phone; with no signal the app opens **My jobs (offline)** (`/offline`), where they fill in work done, tick checklists, take photos and get the client's signature, rating and comment. Everything is sent automatically when the signal comes back and goes through the same checks as online (a sign-off the server can't accept stays on the phone with the reason). Signing out deletes the phone's copy, warning first about unsent work. |
 | **Branches** | Optional offices. Customers belong to a branch; a header switcher filters the lists, calendar and dashboard; documents print the branch's contact details. |
-| **Calendar** | Month view. Scheduled job cards appear automatically. Appointments can be linked to a customer and show on that customer's profile. Two-way Google Calendar sync. |
+| **Calendar** | Month view. Scheduled job cards appear automatically. Appointments can be linked to a customer and show on that customer's profile. Two-way Google Calendar sync. Locations have an address drop-down and open Google Maps or Waze for directions. |
 | **Dashboard** | Open quotes, open job cards, outstanding and overdue amounts, next 14 days. |
 | **Settings** | Company details, VAT rate, currency, banking details, document prefixes and numbering, default terms, job card title, PCO number and signature, warranty length / covers / terms, the products list, Google Calendar connection. |
 
@@ -460,6 +460,15 @@ The Inventory is also the price list. Each item is a **Product** (stock is count
 - The link is kept when an invoice is made from a quotation or a job card, and when materials used on a job card are added to its invoice.
 - Linking does not move stock: stock still comes off when it is booked as used on the job card.
 - CSV import (Products and services) accepts a "Product or service" column.
+
+## Calendar locations and directions
+
+Typing a location on a calendar event shows a drop-down of matching addresses and places, as in Google Maps. Picking one saves the address and its exact spot; a green pin in the field shows it is linked. Typing without picking still works (text only). On the calendar, tapping the location opens directions in Google Maps or Waze: the first time it asks which, and can remember the choice on that device ("Ask each time" undoes it). Both apps are also offered underneath. On a phone with the app installed, the app opens; otherwise the website.
+
+- **With `GOOGLE_MAPS_API_KEY`** the drop-down uses Google Places (New), the same results as Google Maps. In Google Cloud Console: enable *Places API (New)*, create an API key, restrict it to that API, and add it in Vercel. The key stays on the server. Google charges per use after a free monthly allowance; a pick uses one "session" (the searches while typing plus one place lookup).
+- **Without a key** it uses the free OpenStreetMap search (Photon by Komoot). It finds streets and towns well, businesses less well, and is meant for light use.
+- `MAPS_COUNTRIES` (default `za`) limits the search to those countries.
+- If the address is changed in Google Calendar, the saved spot is dropped and directions use the new text.
 
 ## Print and Download PDF
 

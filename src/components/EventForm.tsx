@@ -2,6 +2,7 @@ import type { CalendarEvent, Customer } from "@prisma/client";
 import { saveEvent } from "@/app/actions/calendar";
 import { toDateTimeInput } from "@/lib/format";
 import { Field } from "./ui";
+import { LocationInput } from "./LocationInput";
 
 /** Create / edit a calendar event. Pass customerId to lock it to one customer. */
 export function EventForm({
@@ -59,7 +60,7 @@ export function EventForm({
         </div>
       </details>
       <Field label="Location">
-        <input name="location" className="input" defaultValue={event?.location} />
+        <LocationInput name="location" defaultValue={{ address: event?.location ?? "", lat: event?.locationLat, lng: event?.locationLng, placeId: event?.locationPlaceId }} />
       </Field>
       <Field label="Description">
         <textarea name="description" rows={3} className="input" defaultValue={event?.description} />
