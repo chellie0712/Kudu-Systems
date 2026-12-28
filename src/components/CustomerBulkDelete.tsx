@@ -16,7 +16,7 @@ export function BulkDeleteBar({ total }: { total: number }) {
     f();
     return () => document.removeEventListener("change", f);
   }, []);
-  if (!count) return <p className="mb-2 text-xs text-charcoal-500">Tick customers to delete several at once.</p>;
+  if (!count) return null;
   return (
     <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-kudu-200 bg-kudu-50 px-3 py-2 text-sm" role="region" aria-label="Selected customers">
       <span className="font-medium">{count} of {total} selected</span>
