@@ -40,8 +40,8 @@ export async function loadDocData(db: PrismaClient, subject: DocSubject, id: str
     "customer.vatNumber": c.vatNumber,
     "customer.regNumber": c.regNumber,
   });
-  const itemsOf = (rows: { description: string; quantity: number; unit: string; unitPrice: number }[]) =>
-    rows.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice }));
+  const itemsOf = (rows: { description: string; quantity: number; unit: string; unitPrice: number; discountPct: number; notes: string }[]) =>
+    rows.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice, discountPct: i.discountPct, notes: i.notes }));
 
   switch (subject) {
     case "customer": {
@@ -76,7 +76,7 @@ export async function loadDocData(db: PrismaClient, subject: DocSubject, id: str
     case "job": {
       const j = await db.jobCard.findUnique({
         where: { id },
-        include: { customer: true, technicianUser: { select: { name: true } }, quotation: { include: { items: { orderBy: { sortOrder: "asc" } } } } },
+        include: { customer: true, items: { orderBy: { sortOrder: "asc" } }, technicianUser: { select: { name: true } }, quotation: { include: { items: { orderBy: { sortOrder: "asc" } } } } },
       });
       if (!j) return null;
       const products = [...j.activeIngredients, ...(j.activeIngredientOther ? [j.activeIngredientOther] : [])].join(", ");
@@ -107,7 +107,7 @@ export async function loadDocData(db: PrismaClient, subject: DocSubject, id: str
           "job.signedDate": fmtDate(j.signedAt),
           "job.quote": j.quotation?.number ?? "",
         },
-        items: itemsOf(j.quotation?.items ?? []),
+        items: itemsOf(j.items.length ? j.items : (j.quotation?.items ?? [])),
         links: { customerId: j.customerId, jobCardId: j.id, ...(j.quotationId ? { quotationId: j.quotationId } : {}) },
         technicianId: j.technicianId,
         label: j.number,

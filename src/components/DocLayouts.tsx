@@ -36,13 +36,22 @@ function Lines({ text, className = "" }: { text: string; className?: string }) {
   return text ? <div className={`whitespace-pre-line ${className}`}>{text}</div> : null;
 }
 
-function Description({ text, style }: { text: string; style: DocStyle }) {
-  if (!style.itemHeadings) return <span className="whitespace-pre-line">{text}</span>;
+function Description({ text, notes, style }: { text: string; notes?: string; style: DocStyle }) {
+  // The line's comment (from the inventory item's notes, or typed on the document) prints under it.
+  const comment = notes ? <span className="mt-0.5 block whitespace-pre-line text-[0.92em] text-charcoal-600">{notes}</span> : null;
+  if (!style.itemHeadings)
+    return (
+      <>
+        <span className="whitespace-pre-line">{text}</span>
+        {comment}
+      </>
+    );
   const [first, ...rest] = text.split("\n");
   return (
     <>
       <span className="font-semibold">{first}</span>
       {rest.length > 0 && <span className="mt-0.5 block whitespace-pre-line text-[0.92em] italic text-charcoal-600">{rest.join("\n")}</span>}
+      {comment}
     </>
   );
 }
@@ -59,6 +68,8 @@ function columns(doc: DocData, style: DocStyle): Col[] {
     { head: "Qty", cell: (i) => qty(i, style), right: true },
     { head: "Unit price", cell: (i) => money(i.unitPrice, s), right: true },
   ];
+  // Disc % only when a line has a discount.
+  if (doc.items.some((i) => (i.discountPct ?? 0) > 0)) cols.push({ head: "Disc %", cell: (i) => (i.discountPct ? `${Math.round(i.discountPct * 100) / 100}%` : ""), right: true });
   if (style.lineVat) {
     cols.push(
       { head: "VAT %", cell: () => `${doc.totals.vatRate}%`, right: true },
@@ -207,7 +218,7 @@ function Classic({ doc, style, logo }: Props) {
         <tbody>
           {doc.items.map((i) => (
             <tr key={i.id} className="border-b border-charcoal-100 align-top">
-              <td className="px-3 py-2"><Description text={i.description} style={style} /></td>
+              <td className="px-3 py-2"><Description text={i.description} notes={i.notes} style={style} /></td>
               {cols.map((col) => <td key={col.head} className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{col.cell(i)}</td>)}
             </tr>
           ))}
@@ -330,7 +341,7 @@ function Statement({ doc, style, logo }: Props) {
         <tbody>
           {doc.items.map((i) => (
             <tr key={i.id} className="border-b border-charcoal-100 align-top">
-              <td className="py-2.5 italic"><Description text={i.description} style={style} /></td>
+              <td className="py-2.5 italic"><Description text={i.description} notes={i.notes} style={style} /></td>
               {cols.map((col) => (
                 <td key={col.head} className={`py-2.5 pl-3 text-right tabular-nums whitespace-nowrap ${col.strong ? "font-bold" : ""}`}>{col.cell(i)}</td>
               ))}
@@ -424,7 +435,7 @@ function Modern({ doc, style, logo }: Props) {
         <tbody>
           {doc.items.map((i, n) => (
             <tr key={i.id} className={`align-top ${n % 2 ? tint : ""}`}>
-              <td className="px-3 py-2.5"><Description text={i.description} style={style} /></td>
+              <td className="px-3 py-2.5"><Description text={i.description} notes={i.notes} style={style} /></td>
               {cols.map((col) => (
                 <td key={col.head} className={`px-3 py-2.5 text-right tabular-nums whitespace-nowrap ${col.strong ? "font-semibold" : ""}`}>{col.cell(i)}</td>
               ))}
@@ -529,7 +540,7 @@ function Minimal({ doc, style, logo }: Props) {
         <tbody>
           {doc.items.map((i) => (
             <tr key={i.id} className="border-b border-charcoal-100 align-top">
-              <td className="py-3"><Description text={i.description} style={style} /></td>
+              <td className="py-3"><Description text={i.description} notes={i.notes} style={style} /></td>
               {cols.map((col) => <td key={col.head} className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">{col.cell(i)}</td>)}
             </tr>
           ))}
@@ -627,7 +638,7 @@ function Boxed({ doc, style, logo }: Props) {
         <tbody>
           {doc.items.map((i) => (
             <tr key={i.id} className="border-b border-charcoal-300 align-top">
-              <td className="px-3 py-2"><Description text={i.description} style={style} /></td>
+              <td className="px-3 py-2"><Description text={i.description} notes={i.notes} style={style} /></td>
               {cols.map((col) => <td key={col.head} className="border-l border-charcoal-300 px-3 py-2 text-right tabular-nums whitespace-nowrap">{col.cell(i)}</td>)}
             </tr>
           ))}

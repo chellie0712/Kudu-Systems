@@ -6,7 +6,7 @@ import { JobCardStatus } from "@prisma/client";
 import { requirePermission, type AppUser } from "@/auth";
 import { can, canAccessJobCard } from "@/lib/permissions";
 import { tenantDb } from "@/lib/db";
-import { optDate, parseJson, str } from "@/lib/form";
+import { optDate, parseItems as parseLineItems, parseJson, str } from "@/lib/form";
 import { getSettings, nextNumber } from "@/lib/settings";
 import { contactForDoc } from "@/lib/contacts";
 import { logStatusChange } from "@/lib/statusLog";
@@ -18,6 +18,7 @@ import { invoiceFromJobCard } from "@/lib/conversions";
 import { deleteGoogleEvent } from "@/lib/google";
 import type { PhotoRef } from "@/components/JobCardEditors";
 import { CUSTOM_PREFIX } from "@/lib/jobStatus";
+import { withKnownStockItems } from "@/lib/catalog";
 import { autoApplies, incompleteRequired, itemsFromTemplate, parseChecklists, parseItems, type ChecklistInput } from "@/lib/checklists";
 
 /** A status value from a form: a stage ("COMPLETED") or a custom status ("custom:<id>"). */
@@ -156,6 +157,12 @@ export async function saveJobCard(fd: FormData) {
     ),
     db.jobCardPhoto.deleteMany({ where: { jobCardId: null, createdAt: { lt: new Date(Date.now() - 86400000) } } }),
   ]);
+
+  // Lines carry prices, so only people who may see prices change them (technicians never send them).
+  if (fd.has("items") && can(user, "invoices.view")) {
+    const lines = (await withKnownStockItems(db, parseLineItems(fd))).map((it, i) => ({ ...it, jobCardId: jcId, sortOrder: i }));
+    await db.$transaction([db.jobCardItem.deleteMany({ where: { jobCardId: jcId } }), db.jobCardItem.createMany({ data: lines })]);
+  }
 
   // Replace the job card's checklists with what was submitted.
   await db.$transaction([

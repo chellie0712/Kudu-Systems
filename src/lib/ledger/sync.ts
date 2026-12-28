@@ -86,7 +86,7 @@ async function desiredPostings(tx: Tx, start: Date): Promise<Desired[]> {
     select: {
       id: true, number: true, issueDate: true, customerId: true, subtotal: true, discount: true, vatAmount: true, total: true,
       customer: { select: { name: true } },
-      items: { select: { quantity: true, unitPrice: true, stockItem: { select: { kind: true } } } },
+      items: { select: { quantity: true, unitPrice: true, discountPct: true, stockItem: { select: { kind: true } } } },
     },
   });
   for (const inv of invoices) {

@@ -64,7 +64,7 @@ export function InvoiceForm({
       </section>
       <section>
         <SectionTitle>Line items</SectionTitle>
-        <LineItemsEditor initial={inv?.items ?? []} vatRate={inv?.vatRate ?? settings.vatRate} discount={inv?.discount ?? 0} symbol={settings.currencySymbol} catalog={catalog} canAddToCatalog={canAddToCatalog} />
+        <LineItemsEditor initial={inv?.items ?? []} vatRate={inv?.vatRate ?? settings.vatRate} discount={inv?.discount ?? 0} symbol={settings.currencySymbol} catalog={catalog} canAddToCatalog={canAddToCatalog} kind="invoice" docId={inv?.id} />
       </section>
       <section className="grid gap-4 md:grid-cols-2">
         <Field label="Notes to customer">

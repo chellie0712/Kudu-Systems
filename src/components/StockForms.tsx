@@ -128,7 +128,11 @@ export function StockItemForm({ item }: { item?: StockItem }) {
         <input name="reorderLevel" type="number" step="0.001" min="0" defaultValue={item?.reorderLevel || ""} className="input" placeholder="0 = no warning" />
       </label>
       <label className="block sm:col-span-6">
-        <span className="label">Notes</span>
+        <span className="label">Notes on quotes, job cards &amp; invoices</span>
+        <textarea name="lineNotes" rows={3} defaultValue={item?.lineNotes} className="input" placeholder="Filled in as the comment under the line each time this item is picked. You can still change it on the document." />
+      </label>
+      <label className="block sm:col-span-6">
+        <span className="label">Internal notes (never printed)</span>
         <input name="notes" defaultValue={item?.notes} className="input" placeholder="Registration no., dilution, supplier…" />
       </label>
       <div className="flex items-center gap-4 sm:col-span-6">

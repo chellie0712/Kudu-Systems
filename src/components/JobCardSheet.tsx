@@ -15,6 +15,7 @@ export const jobCardSheetInclude = {
   quotation: { select: { id: true, number: true } },
   photos: { select: { id: true, kind: true }, orderBy: { sortOrder: "asc" } },
   checklists: { orderBy: { sortOrder: "asc" } },
+  items: { orderBy: { sortOrder: "asc" }, include: { stockItem: { select: { sku: true } } } },
   assetChecks: { include: { asset: true }, orderBy: [{ asset: { code: "asc" } }, { asset: { name: "asc" } }] },
 } satisfies Prisma.JobCardInclude;
 
@@ -71,6 +72,29 @@ export function JobCardSheet({ j, settings, showFeedback = false }: { j: JobCard
           {j.quotation && <Item k="Quote ref." v={j.quotation.number} />}
           {j.scopeOfWork && <Item k="Scope / instructions" v={j.scopeOfWork} className="col-span-full" />}
         </div>
+        {j.items.length > 0 && (
+          <table className="mt-3 w-full text-sm">
+            <thead>
+              <tr className="border-b-2 border-charcoal-300 text-left text-xs font-semibold text-charcoal-500">
+                <th className="py-1 pr-2">Item</th>
+                <th className="py-1 pr-2">Description</th>
+                <th className="py-1 text-right">Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              {j.items.map((i) => (
+                <tr key={i.id} className="border-b border-charcoal-100 align-top" style={{ breakInside: "avoid" }}>
+                  <td className="py-1.5 pr-2 whitespace-nowrap text-charcoal-600">{i.stockItem?.sku || ""}</td>
+                  <td className="py-1.5 pr-2">
+                    <div className="font-medium">{i.description}</div>
+                    {i.notes && <div className="mt-0.5 whitespace-pre-line text-xs text-charcoal-600">{i.notes}</div>}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums whitespace-nowrap">{i.quantity}{i.unit ? ` ${i.unit}` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </NumberedSection>
 
       <NumberedSection n={2} title="CLIENT DETAILS">

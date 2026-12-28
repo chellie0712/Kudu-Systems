@@ -7,7 +7,7 @@ import { requirePermission } from "@/auth";
 import { tenantDb } from "@/lib/db";
 import { withKnownStockItems } from "@/lib/catalog";
 import { cents, num, optDate, parseItems, str } from "@/lib/form";
-import { computeTotals } from "@/lib/totals";
+import { computeTotals, copyLine } from "@/lib/totals";
 import { getSettings, nextNumber } from "@/lib/settings";
 import { addDays } from "@/lib/format";
 import { contactForDoc } from "@/lib/contacts";
@@ -138,14 +138,7 @@ export async function createInvoiceFromQuotation(fd: FormData) {
       vatAmount: q.vatAmount,
       total: q.total,
       items: {
-        create: q.items.map((i) => ({
-          description: i.description,
-          quantity: i.quantity,
-          unit: i.unit,
-          unitPrice: i.unitPrice,
-          stockItemId: i.stockItemId,
-          sortOrder: i.sortOrder,
-        })),
+        create: q.items.map((i) => ({ ...copyLine(i), sortOrder: i.sortOrder })),
       },
     },
   });

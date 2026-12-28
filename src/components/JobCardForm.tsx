@@ -10,6 +10,27 @@ import { TechnicianPicker, type Assignee } from "./TechnicianPicker";
 import { ChecklistEditor, type TemplateOption } from "./ChecklistEditor";
 import { CUSTOM_PREFIX, STAGES } from "@/lib/jobStatus";
 import type { ChecklistInput } from "@/lib/checklists";
+import type { LineItemInput } from "@/lib/totals";
+import type { CatalogItem } from "@/lib/catalog";
+import { LineItemsEditor } from "./LineItemsEditor";
+
+/** Lines as a technician sees them: what to do, no prices. */
+function JobCardLinesView({ items }: { items: LineItemInput[] }) {
+  if (!items.length) return <p className="text-sm text-charcoal-500">No items on this job card.</p>;
+  return (
+    <ul className="divide-y divide-charcoal-100 rounded-md border border-charcoal-200 bg-white text-sm">
+      {items.map((i, n) => (
+        <li key={n} className="px-3 py-2">
+          <div className="flex justify-between gap-3">
+            <span className="font-medium">{i.description}</span>
+            <span className="shrink-0 tabular-nums text-charcoal-600">{i.quantity}{i.unit ? ` ${i.unit}` : ""}</span>
+          </div>
+          {i.notes && <p className="mt-0.5 whitespace-pre-line text-charcoal-600">{i.notes}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export type JobCardDefaults = Partial<
   Pick<JobCard, "customerId" | "contactId" | "siteAddress" | "siteContact" | "contactNumber" | "scopeOfWork" | "quotationId">
@@ -27,6 +48,7 @@ export function JobCardForm({
   statuses = [],
   templates = [],
   checklists = [],
+  lineItems,
 }: {
   jobCard?: JobCard & { photos: Pick<JobCardPhoto, "id" | "kind">[] };
   customers: CustomerWithContacts[];
@@ -44,6 +66,8 @@ export function JobCardForm({
   templates?: TemplateOption[];
   /** The job card's checklists. */
   checklists?: ChecklistInput[];
+  /** The job card's lines: editable with prices for the office, read-only without prices for technicians. */
+  lineItems?: { items: LineItemInput[]; editable: boolean; catalog: CatalogItem[]; canAddToCatalog: boolean };
 }) {
   const j = jobCard;
   const lock = !canAssign;
@@ -98,6 +122,16 @@ export function JobCardForm({
             <textarea name="scopeOfWork" rows={3} className="input" defaultValue={j?.scopeOfWork ?? defaults?.scopeOfWork} disabled={lock} />
           </Field>
         </div>
+        {lineItems && (
+          <div className="mt-4">
+            <span className="label">Items &amp; services</span>
+            {lineItems.editable ? (
+              <LineItemsEditor initial={lineItems.items} catalog={lineItems.catalog} canAddToCatalog={lineItems.canAddToCatalog} symbol={settings.currencySymbol} kind="jobcard" docId={j?.id} showVat={false} />
+            ) : (
+              <JobCardLinesView items={lineItems.items} />
+            )}
+          </div>
+        )}
         <p className="mt-2 text-xs text-charcoal-500">
           {lock
             ? "The office sets who does the job, when, and the scope. Ask them if something here is wrong."
