@@ -101,10 +101,9 @@ export default async function CustomersPage({
                     </td>
                   )}
                   <td>
-                    <Link href={`/customers/${c.id}`} className="font-semibold text-charcoal-800 hover:text-kudu-600">
+                    <Link href={`/customers/${c.id}`} className="font-semibold text-kudu-600 hover:underline">
                       {c.name}
                     </Link>
-                    <span className="ml-2 text-xs text-charcoal-400">{[c.type === "BUSINESS" ? "Business" : "Individual", c.branch?.name].filter(Boolean).join(" · ")}</span>
                   </td>
                   <td>{c.contactPerson}</td>
                   <td>{c.phone}</td>
