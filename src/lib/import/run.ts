@@ -200,7 +200,7 @@ async function importStock(ctx: Ctx, r: Row, locations: { byName: Map<string, st
   if (qty !== null && Number.isNaN(qty)) throw new RowError(`Quantity "${r.quantity}" is not a number.`);
   const kind = r.kind?.trim() ? (/^serv/i.test(r.kind.trim()) ? "SERVICE" : "PRODUCT") : undefined;
   if (kind === "SERVICE" && qty) warn("Quantity ignored: no stock is kept for a service.");
-  const data = filled({ kind, sku, unit: clip(r.unit, 20), costPrice: money("costPrice", "Cost price"), sellPrice: money("sellPrice", "Selling price"), reorderLevel: reorder ?? undefined, notes: clip(r.notes, 2000) });
+  const data = filled({ kind, sku, unit: clip(r.unit, 20), costPrice: money("costPrice", "Cost price"), sellPrice: money("sellPrice", "Selling price"), reorderLevel: reorder ?? undefined, lineNotes: clip(r.lineNotes, 5000), notes: clip(r.notes, 2000) });
 
   const existing = (sku && (await ctx.db.stockItem.findFirst({ where: { sku: { equals: sku, mode: "insensitive" } }, select: { id: true } }))) || (await ctx.db.stockItem.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } }));
   if (existing) {

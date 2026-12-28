@@ -34,6 +34,7 @@ export async function saveStockItem(fd: FormData) {
     sellPrice: Math.max(0, toCents(str(fd, "sellPrice"))),
     reorderLevel: Math.max(0, num(fd, "reorderLevel", 0)),
     notes: str(fd, "notes"),
+    lineNotes: str(fd, "lineNotes").slice(0, 5000),
     active: id ? fd.get("active") === "on" : true,
   };
   if (!data.name) go(back(fd, "/inventory"), "err", "The item needs a name.");
@@ -211,9 +212,9 @@ export async function billMaterialsToDraft(fd: FormData) {
 
 // ---------- Add to inventory from a quotation or invoice line ----------
 
-export type QuickStockInput = { name: string; kind: "PRODUCT" | "SERVICE"; sku: string; unit: string; sellPrice: number; costPrice: number };
+export type QuickStockInput = { name: string; kind: "PRODUCT" | "SERVICE"; sku: string; unit: string; sellPrice: number; costPrice: number; lineNotes?: string };
 export type QuickStockResult =
-  | { ok: true; existing: boolean; item: { id: string; name: string; sku: string; unit: string; sellPrice: number; kind: string } }
+  | { ok: true; existing: boolean; item: { id: string; name: string; sku: string; unit: string; sellPrice: number; kind: string; lineNotes: string } }
   | { ok: false; error: string };
 
 /** Saves a product or service typed on a quotation or invoice into the inventory. Prices in cents. */
@@ -223,13 +224,13 @@ export async function quickAddStockItem(input: QuickStockInput): Promise<QuickSt
   const db = await tenantDb();
   const name = String(input.name ?? "").trim().slice(0, 200);
   if (!name) return { ok: false, error: "Give it a name." };
-  const select = { id: true, name: true, sku: true, unit: true, sellPrice: true, kind: true } as const;
+  const select = { id: true, name: true, sku: true, unit: true, sellPrice: true, kind: true, lineNotes: true } as const;
   const same = await db.stockItem.findFirst({ where: { name: { equals: name, mode: "insensitive" }, active: true }, select });
   if (same) return { ok: true, existing: true, item: same };
   const kind = input.kind === "SERVICE" ? "SERVICE" : "PRODUCT";
   const money = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
   const item = await db.stockItem.create({
-    data: { name, kind, sku: String(input.sku ?? "").trim().slice(0, 80), unit: String(input.unit ?? "").trim().slice(0, 40) || "each", sellPrice: money(input.sellPrice), costPrice: money(input.costPrice) },
+    data: { name, kind, sku: String(input.sku ?? "").trim().slice(0, 80), unit: String(input.unit ?? "").trim().slice(0, 40) || "each", sellPrice: money(input.sellPrice), costPrice: money(input.costPrice), lineNotes: String(input.lineNotes ?? "").slice(0, 5000) },
     select,
   });
   revalidatePath("/inventory");

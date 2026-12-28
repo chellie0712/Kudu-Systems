@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Customer, Invoice, InvoiceItem, PrismaClient, Settings } from "@prisma/client";
 import { dayKey } from "@/lib/format";
+import { lineTotal } from "@/lib/totals";
 import { apiAdapter, shortName } from "./index";
 import { ctxFor, linkKey, loadLink } from "./store";
 import { AccountingError, type ApiAdapter, type Ctx, type CustomerData, type InvoiceData, type Link } from "./types";
@@ -32,13 +33,13 @@ export function linkReady(settings: Settings, link: { credentials: string | null
 }
 
 type InvoiceForHash = Pick<Invoice, "customerId" | "issueDate" | "dueDate" | "reference" | "notes" | "vatRate" | "discount" | "total"> & {
-  items: Pick<InvoiceItem, "description" | "quantity" | "unit" | "unitPrice">[];
+  items: Pick<InvoiceItem, "description" | "quantity" | "unit" | "unitPrice" | "discountPct" | "notes">[];
 };
 
 /** Changes only when something the package shows changes (not payments or status). */
 export function invoiceHash(inv: InvoiceForHash): string {
   const parts = [inv.customerId, dayKey(inv.issueDate), dayKey(inv.dueDate), inv.reference, inv.notes, inv.vatRate, inv.discount, inv.total,
-    ...inv.items.map((i) => [i.description, i.quantity, i.unit, i.unitPrice].join("|"))];
+    ...inv.items.map((i) => [i.description, i.quantity, i.unit, i.unitPrice, ...(i.discountPct ? [i.discountPct] : []), ...(i.notes ? [i.notes] : [])].join("|"))];
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 }
 
@@ -70,7 +71,13 @@ export function invoiceData(inv: Invoice & { items: InvoiceItem[] }): InvoiceDat
     discountPct: inv.subtotal > 0 && inv.discount > 0 ? Math.round((inv.discount / inv.subtotal) * 1000000) / 10000 : 0,
     vatAmount: inv.vatAmount,
     total: inv.total,
-    items: inv.items.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice })),
+    // Packages get the line comment in the description and the unit price after the line discount.
+    items: inv.items.map((i) => ({
+      description: i.notes ? `${i.description}\n${i.notes}` : i.description,
+      quantity: i.quantity,
+      unit: i.unit,
+      unitPrice: i.discountPct && i.quantity ? Math.round(lineTotal(i) / i.quantity) : i.unitPrice,
+    })),
   };
 }
 

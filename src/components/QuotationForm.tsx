@@ -63,6 +63,8 @@ export function QuotationForm({
           symbol={settings.currencySymbol}
           catalog={catalog}
           canAddToCatalog={canAddToCatalog}
+          kind="quote"
+          docId={q?.id}
         />
       </section>
       <section className="grid gap-4 md:grid-cols-2">

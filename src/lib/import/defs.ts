@@ -84,7 +84,8 @@ export const IMPORT_KINDS: ImportKind[] = [
       { key: "reorderLevel", label: "Reorder level", aliases: ["reorder", "minimum", "min stock", "reorder point", "min"], example: "5" },
       { key: "quantity", label: "Quantity on hand", aliases: ["qty", "quantity", "on hand", "stock", "stock on hand", "soh", "balance"], hint: "Booked in as opening stock for new items only.", example: "20" },
       { key: "location", label: "Stock location", aliases: ["warehouse", "store", "location", "van"], hint: "Where the quantity is. Blank means your first warehouse.", example: "" },
-      { key: "notes", label: "Notes", aliases: ["note", "comments"], example: "" },
+      { key: "lineNotes", label: "Notes on quotes, job cards & invoices", aliases: ["line notes", "item notes", "document notes", "sales description", "long description"], hint: "Filled in under the line when the item is picked.", example: "Treatment carries a 3-month warranty." },
+      { key: "notes", label: "Internal notes", aliases: ["note", "comments", "internal notes"], example: "" },
     ],
   },
   {

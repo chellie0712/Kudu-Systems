@@ -348,6 +348,8 @@ model QuotationItem {
   quantity    Float     @default(1)
   unit        String    @default("")
   unitPrice   Int       @default(0) // cents, excl. VAT
+  discountPct Float     @default(0) // line discount, 0-100
+  notes       String    @default("") // comment printed under the line
   stockItemId String? // the inventory product or service it came from
   stockItem   StockItem? @relation(fields: [stockItemId], references: [id], onDelete: SetNull)
 }
@@ -403,6 +405,7 @@ model JobCard {
   customerSignName      String          @default("")
   customerSignature     String?         @db.Text // PNG data URL
   signedAt              DateTime?
+  items                 JobCardItem[] // the work and items, copied from the quotation; the invoice is made from these
   photos                JobCardPhoto[]
   checklists            JobCardChecklist[]
   timeEntries           TimeEntry[]
@@ -421,6 +424,24 @@ model JobCard {
   updatedAt             DateTime        @updatedAt
 
   @@index([technicianId])
+}
+
+/// A line on a job card (same shape as a quotation line). Prices are hidden from technicians and not printed.
+model JobCardItem {
+  id          String     @id @default(cuid())
+  jobCardId   String
+  jobCard     JobCard    @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  sortOrder   Int        @default(0)
+  description String
+  quantity    Float      @default(1)
+  unit        String     @default("")
+  unitPrice   Int        @default(0) // cents, excl. VAT
+  discountPct Float      @default(0)
+  notes       String     @default("")
+  stockItemId String?
+  stockItem   StockItem? @relation(fields: [stockItemId], references: [id], onDelete: SetNull)
+
+  @@index([jobCardId])
 }
 
 // Company-defined job statuses, e.g. "Awaiting parts". Each belongs to one stage
@@ -514,12 +535,14 @@ model StockItem {
   costPrice    Int             @default(0) // cents per unit excl. VAT
   sellPrice    Int             @default(0) // cents per unit excl. VAT, used when billing materials
   reorderLevel Float           @default(0) // warn when the total on hand drops to this
-  notes        String          @default("")
+  notes        String          @default("") // internal notes, never printed
+  lineNotes    String          @default("") // printed under the line when the item is picked on a quotation, job card or invoice
   active       Boolean         @default(true)
   levels       StockLevel[]
   movements    StockMovement[]
   poLines      PurchaseOrderLine[]
   quoteLines   QuotationItem[]
+  jobCardLines JobCardItem[]
   invoiceLines InvoiceItem[]
   createdAt    DateTime        @default(now())
   importBatchId String? // set when the record came from a CSV import, so the import can be undone
@@ -681,6 +704,8 @@ model InvoiceItem {
   quantity    Float   @default(1)
   unit        String  @default("")
   unitPrice   Int     @default(0)
+  discountPct Float   @default(0) // line discount, 0-100
+  notes       String  @default("") // comment printed under the line
   stockItemId String? // the inventory product or service it came from
   stockItem   StockItem? @relation(fields: [stockItemId], references: [id], onDelete: SetNull)
 }

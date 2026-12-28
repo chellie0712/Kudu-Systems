@@ -6,7 +6,7 @@ import { addDays } from "./format";
 import { contactForDoc, jobCardContactFields } from "./contacts";
 import { logStatusChange } from "./statusLog";
 import { labourLines, unbilled } from "./labour";
-import { computeTotals } from "./totals";
+import { computeTotals, copyLine } from "./totals";
 import { emit } from "./workflows/events";
 
 /** Marks a draft or sent quotation accepted, e.g. once work or an invoice is made from it. */
@@ -18,18 +18,14 @@ export async function markQuoteAccepted(db: PrismaClient, id: string) {
   if (n.count) await emit(db, "quote.status", id, { status: QuotationStatus.ACCEPTED });
 }
 
-/** A job card pre-filled from the quotation: customer, contact, site and the quoted work as the scope. */
+/** A job card pre-filled from the quotation: customer, contact, site, the title as the scope and the quoted lines. */
 export async function jobCardFromQuote(db: PrismaClient, quoteId: string, byName: string) {
   const q = await db.quotation.findUniqueOrThrow({
     where: { id: quoteId },
     include: { customer: true, contact: true, items: { orderBy: { sortOrder: "asc" } } },
   });
-  const scope = [
-    q.title,
-    ...q.items.map((i) => `• ${i.description}${i.quantity !== 1 || i.unit ? ` (${i.quantity}${i.unit ? " " + i.unit : ""})` : ""}`),
-  ]
-    .filter(Boolean)
-    .join("\n");
+  // The quoted lines are copied onto the job card as its items, so the scope is just the quote's title.
+  const scope = q.title;
   const jc = await db.jobCard.create({
     data: {
       number: await nextNumberIn(db, "jobCard"),
@@ -39,6 +35,7 @@ export async function jobCardFromQuote(db: PrismaClient, quoteId: string, byName
       siteAddress: q.siteAddress || q.customer.siteAddress || q.customer.billingAddress,
       ...jobCardContactFields(q.customer, q.contact),
       scopeOfWork: scope,
+      items: q.items.length ? { create: q.items.map((i) => ({ ...copyLine(i), sortOrder: i.sortOrder })) } : undefined,
     },
   });
   await logStatusChange(db, jc.id, null, { status: jc.status, statusId: jc.statusId }, byName);
@@ -50,7 +47,7 @@ export async function jobCardFromQuote(db: PrismaClient, quoteId: string, byName
 export async function invoiceFromJobCard(db: PrismaClient, jobCardId: string, settings: Settings) {
   const jc = await db.jobCard.findUniqueOrThrow({
     where: { id: jobCardId },
-    include: { quotation: { include: { items: { orderBy: { sortOrder: "asc" } } } }, timeEntries: true },
+    include: { items: { orderBy: { sortOrder: "asc" } }, quotation: { include: { items: { orderBy: { sortOrder: "asc" } } } }, timeEntries: true },
   });
   const q = jc.quotation;
   const open = unbilled(jc.timeEntries);
@@ -60,7 +57,8 @@ export async function invoiceFromJobCard(db: PrismaClient, jobCardId: string, se
   });
   const labour = labourLines(open, users, settings);
   const items = [
-    ...(q?.items ?? []).map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice, stockItemId: i.stockItemId })),
+    // The job card's own lines; older job cards (made before job cards had lines) use the quotation's.
+    ...(jc.items.length ? jc.items : (q?.items ?? [])).map(copyLine),
     ...labour,
   ];
   const vatRate = q?.vatRate ?? settings.vatRate;

@@ -119,7 +119,7 @@ export const BLOCKS: Record<string, string> = {
   "[[pagebreak]]": "Start a new printed page",
 };
 
-export type DocItem = { description: string; quantity: number; unit: string; unitPrice: number };
+export type DocItem = { description: string; quantity: number; unit: string; unitPrice: number; discountPct?: number; notes?: string };
 
 /** Replaces {{field}} with the values; unknown fields become empty. */
 export function mergeFields(text: string, data: Record<string, string>): string {

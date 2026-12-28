@@ -44,6 +44,7 @@ export default async function JobCardPage({
         photos: { select: { id: true, kind: true }, orderBy: { sortOrder: "asc" } },
         customStatus: { select: { name: true, colour: true } },
         checklists: { orderBy: { sortOrder: "asc" } },
+        items: { orderBy: { sortOrder: "asc" }, include: { stockItem: { select: { sku: true } } } },
         invoices: { select: { id: true, number: true, status: true } },
         timeEntries: { orderBy: { start: "asc" }, include: { invoice: { select: { id: true, number: true } } } },
         events: { select: { googleEventId: true } },

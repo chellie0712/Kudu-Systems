@@ -8,6 +8,7 @@ import { jobCardFormExtras } from "@/lib/jobCardForm";
 import { jobCardContactFields, primaryContact } from "@/lib/contacts";
 import { PageHeader } from "@/components/ui";
 import { JobCardForm } from "@/components/JobCardForm";
+import { catalogForPicker } from "@/lib/catalog";
 
 export const metadata = { title: "New job card" };
 
@@ -37,6 +38,7 @@ export default async function NewJobCardPage({ searchParams }: { searchParams: P
         settings={settings}
         assignees={people}
         {...extras}
+        lineItems={can(user, "invoices.view") ? { items: [], editable: true, catalog: await catalogForPicker(db), canAddToCatalog: can(user, "inventory.manage") } : undefined}
         defaults={
           c
             ? {

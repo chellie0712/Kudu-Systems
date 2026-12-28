@@ -145,7 +145,7 @@ export type DocData = {
     billingAddress: string;
     siteAddress: string;
   };
-  items: { id: string; description: string; quantity: number; unit: string; unitPrice: number }[];
+  items: { id: string; description: string; quantity: number; unit: string; unitPrice: number; discountPct?: number; notes?: string }[];
   totals: { subtotal: number; discount: number; vatRate: number; vatAmount: number; total: number; paid: number };
   notes: string;
   terms: string;

@@ -2,12 +2,12 @@
 import type { TenantDb } from "@/lib/db";
 import type { LineItemInput } from "@/lib/totals";
 
-export type CatalogItem = { id: string; name: string; sku: string; unit: string; sellPrice: number; kind: string };
+export type CatalogItem = { id: string; name: string; sku: string; unit: string; sellPrice: number; kind: string; lineNotes: string };
 
 export async function catalogForPicker(db: TenantDb): Promise<CatalogItem[]> {
   return db.stockItem.findMany({
     where: { active: true },
-    select: { id: true, name: true, sku: true, unit: true, sellPrice: true, kind: true },
+    select: { id: true, name: true, sku: true, unit: true, sellPrice: true, kind: true, lineNotes: true },
     orderBy: { name: "asc" },
     take: 5000,
   });

@@ -61,7 +61,10 @@ export function DocBody({ body, items, signatures, symbol = "R" }: { body: strin
                 <tbody>
                   {items.map((it, j) => (
                     <tr key={j} className="border-b border-charcoal-100 align-top">
-                      <td className="py-1 pr-2 whitespace-pre-line">{it.description}</td>
+                      <td className="py-1 pr-2 whitespace-pre-line">
+                        {it.description}
+                        {it.notes && <span className="mt-0.5 block text-[0.92em] text-charcoal-600">{it.notes}</span>}
+                      </td>
                       <td className="py-1 text-right tabular-nums">{it.quantity}{it.unit ? ` ${it.unit}` : ""}</td>
                       <td className="py-1 text-right tabular-nums">{money(it.unitPrice, symbol)}</td>
                       <td className="py-1 text-right tabular-nums">{money(lineTotal(it), symbol)}</td>

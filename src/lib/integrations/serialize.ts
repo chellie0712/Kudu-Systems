@@ -1,5 +1,6 @@
 // The shape of records in the API (/api/v1) and in webhook messages. Amounts are in rands with
 // cents as decimals (1150.5 = R1 150,50), dates are ISO 8601 in UTC. Signatures and photos are left out.
+import { lineTotal } from "@/lib/totals";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Subject } from "@/lib/workflows/defs";
 import { parseFields } from "@/lib/forms";
@@ -43,12 +44,14 @@ const customerRef = { select: { id: true, name: true, email: true } } as const;
 export const quoteInclude = { customer: customerRef, items: { orderBy: { sortOrder: "asc" } } } satisfies Prisma.QuotationInclude;
 type QuoteRow = Prisma.QuotationGetPayload<{ include: typeof quoteInclude }>;
 
-const itemOut = (i: { description: string; quantity: number; unit: string; unitPrice: number }) => ({
+const itemOut = (i: { description: string; quantity: number; unit: string; unitPrice: number; discountPct: number; notes: string }) => ({
   description: i.description,
+  notes: i.notes,
   quantity: i.quantity,
   unit: i.unit,
   unitPrice: r(i.unitPrice),
-  amount: r(Math.round(i.quantity * i.unitPrice)),
+  discountPct: i.discountPct,
+  amount: r(lineTotal(i)),
 });
 
 export const quoteOut = (q: QuoteRow) => ({

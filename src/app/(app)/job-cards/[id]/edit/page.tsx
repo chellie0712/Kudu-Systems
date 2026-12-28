@@ -8,6 +8,7 @@ import { getSettings } from "@/lib/settings";
 import { customersForPicker } from "@/lib/contacts";
 import { Flash, PageHeader } from "@/components/ui";
 import { JobCardForm } from "@/components/JobCardForm";
+import { catalogForPicker } from "@/lib/catalog";
 
 export default async function EditJobCardPage({
   params,
@@ -23,7 +24,7 @@ export default async function EditJobCardPage({
   const { msg } = await searchParams;
   const settings = await getSettings();
   const [jobCard, products] = await Promise.all([
-    db.jobCard.findUnique({ where: { id }, include: { photos: { select: { id: true, kind: true }, orderBy: { sortOrder: "asc" } } } }),
+    db.jobCard.findUnique({ where: { id }, include: { photos: { select: { id: true, kind: true }, orderBy: { sortOrder: "asc" } }, items: { orderBy: { sortOrder: "asc" } } } }),
     db.product.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
   ]);
   if (!jobCard) notFound();
@@ -40,7 +41,9 @@ export default async function EditJobCardPage({
     <div>
       <PageHeader title={`Edit ${jobCard.number}`} back={{ href: `/job-cards/${id}`, label: jobCard.number }} />
       <Flash message={msg} />
-      <JobCardForm jobCard={jobCard} canAddCustomer={can(user, "customers.edit")} customers={customers} products={products} settings={settings} assignees={people} canAssign={canAssign} {...extras} />
+      <JobCardForm jobCard={jobCard} canAddCustomer={can(user, "customers.edit")} customers={customers} products={products} settings={settings} assignees={people} canAssign={canAssign} {...extras}
+        lineItems={{ items: jobCard.items, editable: can(user, "invoices.view"), catalog: can(user, "invoices.view") ? await catalogForPicker(db) : [], canAddToCatalog: can(user, "inventory.manage") }}
+      />
     </div>
   );
 }
