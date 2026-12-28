@@ -189,7 +189,7 @@ export async function LinkedTasks({
   const params = new URLSearchParams({ ...link, returnTo });
   const now = new Date();
   return (
-    <section className={`no-print card p-5 ${className}`}>
+    <section className={`no-print card p-4 ${className}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold tracking-wide text-charcoal-700 uppercase">Tasks</h2>
         {can(user, "tasks.edit") && <Link href={`/tasks/new?${params}`} className="btn-outline py-1 text-xs">+ Task</Link>}

@@ -147,7 +147,7 @@ export default async function InvoicePage({
         <aside className="no-print space-y-6">
           <LinkedTasks db={db} user={user} link={{ invoiceId: inv.id }} returnTo={`/invoices/${inv.id}`} />
           <LinkedDocuments db={db} user={user} link={{ invoiceId: inv.id }} subject="invoice" subjectId={inv.id} returnTo={`/invoices/${inv.id}`} />
-          <div className="card p-5">
+          <div className="card p-4">
             <SectionTitle>Payments</SectionTitle>
             {inv.payments.length === 0 ? (
               <p className="text-sm text-charcoal-500">No payments yet.</p>

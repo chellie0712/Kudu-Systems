@@ -32,7 +32,7 @@ export default async function ReconReportPage({ params, searchParams }: { params
     <div className="max-w-4xl">
       <PageHeader title="Bank reconciliation" back={{ href: `/accounting/banking/${r.accountId}/reconcile`, label: "Reconcile" }} actions={<PrintButton />} />
       <Flash message={sp.msg} />
-      <div className="card p-6">
+      <div className="card p-5">
         <h2 className="text-xl font-bold text-charcoal-800">{settings.companyName}</h2>
         <p className="text-sm text-charcoal-600">Bank reconciliation · {r.account.code} {r.account.name} · at {fmtDate(r.statementDate)}</p>
         <table className="table mt-4">

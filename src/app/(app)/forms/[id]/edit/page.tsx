@@ -96,7 +96,7 @@ export default async function EditFormPage({ params, searchParams }: { params: P
           </Field>
         </div>
 
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Fields</SectionTitle>
           <p className="mb-3 text-sm text-charcoal-500">Click a field to change it. Drag by the ⠿ handle, or use the arrows, to change the order.</p>
           <FormBuilder initial={fields} showMapping />

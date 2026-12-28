@@ -24,7 +24,7 @@ export default async function NewJournalPage({ searchParams }: { searchParams: P
       <PageHeader title={opening ? "Opening balances" : "New journal"} back={{ href: "/accounting/journals", label: "Journals" }} />
       <AccountingTabs active="/accounting/journals" />
       <Flash message={sp.err} tone="error" />
-      <form action={postManualJournal} className="card p-5">
+      <form action={postManualJournal} className="card p-4">
         <input type="hidden" name="back" value={`/accounting/journals/new${opening ? "?kind=OPENING" : ""}`} />
         <div className="mb-4 grid gap-3 sm:grid-cols-4">
           <Field label="Type">

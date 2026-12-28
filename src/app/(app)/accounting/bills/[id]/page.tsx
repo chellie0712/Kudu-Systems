@@ -78,7 +78,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
       </div>
 
       {!bill.isCredit && (
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Payments</SectionTitle>
           {bill.payments.length > 0 && (
             <table className="table mb-4">

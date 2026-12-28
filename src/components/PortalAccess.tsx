@@ -21,7 +21,7 @@ export function PortalAccessTab({
   const now = new Date();
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <div className="card p-6 lg:col-span-2">
+      <div className="card p-5 lg:col-span-2">
         <SectionTitle>Portal logins</SectionTitle>
         <p className="mb-4 text-sm text-charcoal-600">
           People with a login see this customer&apos;s sent quotations (and can accept or decline them), booked visits, completed job cards and service warranties,

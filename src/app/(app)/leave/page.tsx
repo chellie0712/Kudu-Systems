@@ -69,12 +69,12 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             {annualWaiting > 0 && `, ${fmtDays(annualWaiting)} waiting for approval`}
           </div>
         </div>
-        <div className="card p-5">
+        <div className="card p-4">
           <div className="text-xs font-semibold tracking-wide text-charcoal-500 uppercase">Sick leave in {year}</div>
           <div className="mt-1 text-2xl font-bold">{fmtDays(used(mine, "SICK"))}</div>
           <div className="text-sm text-charcoal-500">Family responsibility: {fmtDays(used(mine, "FAMILY"))}</div>
         </div>
-        <div className="card p-5 text-sm">
+        <div className="card p-4 text-sm">
           <div className="text-xs font-semibold tracking-wide text-charcoal-500 uppercase">Next public holidays</div>
           <ul className="mt-1 space-y-0.5">
             {holidays.map(([d, name]) => <li key={d}>{fmtLeaveRange(dateOnly(d)!, dateOnly(d)!)} · {name}</li>)}

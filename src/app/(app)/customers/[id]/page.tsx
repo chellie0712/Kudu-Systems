@@ -154,7 +154,7 @@ export default async function CustomerPage({
 
       {tab === "info" && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="card p-6 lg:col-span-2">
+          <div className="card p-5 lg:col-span-2">
             <SectionTitle>Details</SectionTitle>
             <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               {[
@@ -190,7 +190,7 @@ export default async function CustomerPage({
             )}
           </div>
           <div className="space-y-6">
-            <div className="card p-6">
+            <div className="card p-5">
               <SectionTitle>Contacts</SectionTitle>
               {customer.contacts.filter((c) => !c.archived).length === 0 ? (
                 <p className="text-sm text-charcoal-500">No contacts yet.</p>
@@ -211,7 +211,7 @@ export default async function CustomerPage({
                 {can(user, "customers.edit") ? "Manage contacts →" : "All contacts →"}
               </Link>
             </div>
-            <div className="card p-6">
+            <div className="card p-5">
               <SectionTitle>Next appointments</SectionTitle>
               {upcoming.length === 0 ? (
                 <p className="text-sm text-charcoal-500">Nothing scheduled.</p>
@@ -227,7 +227,7 @@ export default async function CustomerPage({
               )}
             </div>
             {can(user, "campaigns.edit") && (
-              <div className="card p-6">
+              <div className="card p-5">
                 <SectionTitle>Email marketing</SectionTitle>
                 <p className="text-sm font-medium">{CONSENT_LABELS[customer.emailConsent]}</p>
                 <p className="mb-1 text-xs text-charcoal-500">{CONSENT_HELP[customer.emailConsent]}</p>
@@ -307,7 +307,7 @@ export default async function CustomerPage({
       {tab === "forms" && <LinkedForms db={db} user={user} link={{ customerId: id }} />}
       {tab === "documents" && (
         (await LinkedDocuments({ db, user, link: { customerId: id }, subject: "customer", subjectId: id, returnTo: `/customers/${id}?tab=documents` })) ?? (
-          <p className="card p-5 text-sm text-charcoal-500">No documents yet. Documents for this customer&apos;s job cards, quotations and invoices are listed here too once made; templates are under Documents → Templates.</p>
+          <p className="card p-4 text-sm text-charcoal-500">No documents yet. Documents for this customer&apos;s job cards, quotations and invoices are listed here too once made; templates are under Documents → Templates.</p>
         )
       )}
       {tab === "portal" && can(user, "portal.manage") && (
@@ -318,7 +318,7 @@ export default async function CustomerPage({
       )}
       {tab === "calendar" && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="card p-6 lg:col-span-2">
+          <div className="card p-5 lg:col-span-2">
             <SectionTitle>Upcoming</SectionTitle>
             <EventList events={upcoming} returnTo={`/customers/${id}?tab=calendar`} />
             <div className="mt-6">
@@ -326,7 +326,7 @@ export default async function CustomerPage({
               <EventList events={past.slice(0, 20)} returnTo={`/customers/${id}?tab=calendar`} />
             </div>
           </div>
-          <div className="card p-6">
+          <div className="card p-5">
             <SectionTitle>New appointment</SectionTitle>
             <EventForm customerId={id} returnTo={`/customers/${id}?tab=calendar`} />
           </div>

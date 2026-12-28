@@ -37,12 +37,20 @@ h3 {
   letter-spacing: -0.011em;
 }
 
+/* Slim, brand-coloured tick boxes and radio buttons. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-kudu-600);
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
 ::selection {
   background: var(--color-kudu-100);
 }
 
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-kudu-200 focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  @apply inline-flex cursor-pointer items-center justify-center gap-1 rounded-md px-3 py-1.5 text-[13px] leading-5 font-medium whitespace-nowrap transition-all duration-150 focus-visible:ring-2 focus-visible:ring-kudu-200 focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-kudu-600 text-white shadow-sm shadow-kudu-900/20 hover:bg-kudu-700;
@@ -57,21 +65,21 @@ h3 {
   @apply btn border border-kudu-200 bg-white text-kudu-700 shadow-xs hover:bg-kudu-50;
 }
 @utility card {
-  @apply rounded-xl border border-charcoal-100 bg-white shadow-[0_1px_2px_rgb(21_26_34/0.04),0_1px_3px_rgb(21_26_34/0.04)];
+  @apply rounded-lg border border-charcoal-100 bg-white shadow-[0_1px_2px_rgb(21_26_34/0.04),0_1px_3px_rgb(21_26_34/0.04)];
 }
 @utility label {
-  @apply mb-1.5 block text-[13px] font-medium text-charcoal-600;
+  @apply mb-1 block text-xs font-medium text-charcoal-600;
 }
 @utility input {
-  @apply w-full rounded-lg border border-charcoal-200 bg-white px-3 py-2 text-sm text-charcoal-800 shadow-xs transition-colors placeholder:text-charcoal-400 hover:border-charcoal-300 focus:border-kudu-500 focus:ring-3 focus:ring-kudu-100 focus:outline-none disabled:bg-charcoal-50 disabled:text-charcoal-500;
+  @apply w-full rounded-md border border-charcoal-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-charcoal-800 shadow-xs transition-colors placeholder:text-charcoal-400 hover:border-charcoal-300 focus:border-kudu-500 focus:ring-2 focus:ring-kudu-100 focus:outline-none disabled:bg-charcoal-50 disabled:text-charcoal-500;
 }
 @utility table {
-  @apply w-full text-left text-sm;
+  @apply w-full text-left text-[13px];
   & th {
-    @apply border-b border-charcoal-100 bg-charcoal-50/70 px-3 py-2.5 text-[11px] font-semibold tracking-[0.06em] text-charcoal-500 uppercase;
+    @apply border-b border-charcoal-100 bg-charcoal-50/70 px-3 py-2 text-[10.5px] font-semibold tracking-[0.06em] text-charcoal-500 uppercase;
   }
   & td {
-    @apply border-b border-charcoal-100 px-3 py-3 align-top;
+    @apply border-b border-charcoal-100 px-3 py-2 align-top;
   }
   & tbody tr:last-child td {
     @apply border-b-0;

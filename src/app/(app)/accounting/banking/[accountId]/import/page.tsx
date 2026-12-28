@@ -36,7 +36,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
         </ul>
       </div>
       {imports.length > 0 && (
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Earlier imports</SectionTitle>
           <table className="table text-sm">
             <thead><tr><th>When</th><th>File</th><th className="text-right">Added</th><th className="text-right">Already there</th><th /></tr></thead>

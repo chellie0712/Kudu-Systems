@@ -29,7 +29,7 @@ export async function BillEditor({ bill, supplierId, poId, credit }: { bill?: Su
   const back = bill ? `/accounting/bills/${bill.id}/edit` : `/accounting/bills/new?${new URLSearchParams({ ...(supplierId ? { supplierId } : {}), ...(poId ? { po: poId } : {}), ...(credit ? { credit: "1" } : {}) })}`;
 
   return (
-    <form action={saveBill} className="card p-5">
+    <form action={saveBill} className="card p-4">
       {bill && <input type="hidden" name="id" value={bill.id} />}
       <input type="hidden" name="back" value={back} />
       <input type="hidden" name="isCredit" value={isCredit ? "1" : "0"} />

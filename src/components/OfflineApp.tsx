@@ -120,14 +120,14 @@ export function OfflineApp() {
             }}
           />
         ) : !pack ? (
-          <div className="card p-5 text-sm">
+          <div className="card p-4 text-sm">
             <p className="font-semibold">No jobs saved on this phone yet.</p>
             <p className="mt-1 text-charcoal-600">Open the app once while you have signal and sign in; your open jobs are then kept on the phone automatically.</p>
             {online && <button className="btn-primary mt-3" disabled={busy} onClick={() => void sync()}>Download my jobs now</button>}
           </div>
         ) : (
           <>
-            {pack.jobs.length === 0 && <div className="card p-5 text-sm text-charcoal-600">No open jobs are assigned to you.</div>}
+            {pack.jobs.length === 0 && <div className="card p-4 text-sm text-charcoal-600">No open jobs are assigned to you.</div>}
             <ul className="space-y-3">
               {pack.jobs.map((j) => {
                 const d = drafts.find((x) => x.jobId === j.id);

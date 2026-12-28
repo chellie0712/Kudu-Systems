@@ -65,7 +65,7 @@ export default async function AccountingSetupPage({ searchParams }: { searchPara
         </form>
       )}
 
-      <div className="card p-5 text-sm text-charcoal-600">
+      <div className="card p-4 text-sm text-charcoal-600">
         <SectionTitle>Records and SARS</SectionTitle>
         <ul className="list-disc space-y-1 pl-5">
           <li>Posted journals can never be edited or deleted (the database refuses it). Mistakes are corrected with a reversal or a new journal, so every change leaves a trail.</li>

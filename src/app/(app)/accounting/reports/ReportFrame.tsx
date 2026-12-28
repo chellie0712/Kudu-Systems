@@ -36,7 +36,7 @@ export function ReportFrame({ path, title, subtitle, period, atDateOnly, company
           </form>
         </div>
       )}
-      <div className="card p-6">
+      <div className="card p-5">
         <h2 className="text-xl font-bold text-charcoal-800">{company}</h2>
         <p className="mb-4 text-sm text-charcoal-600">{title} · {subtitle}</p>
         {children}

@@ -140,7 +140,7 @@ export function CsvImport({ allowed, initialKind }: { allowed: Kind[]; initialKi
   return (
     <div className="space-y-6">
       {/* Step 1: what and which file */}
-      <div className="card p-6">
+      <div className="card p-5">
         <h2 className="mb-3 text-lg font-semibold text-charcoal-800">1. What are you importing?</h2>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {kinds.map((k) => (
@@ -173,7 +173,7 @@ export function CsvImport({ allowed, initialKind }: { allowed: Kind[]; initialKi
       {headers.length > 0 && !result && (
         <>
           {/* Step 3: match columns */}
-          <div className="card p-6">
+          <div className="card p-5">
             <h2 className="mb-1 text-lg font-semibold text-charcoal-800">3. Match your columns</h2>
             <p className="mb-4 text-sm text-charcoal-500">
               <strong>{fileName}</strong>: {data.length.toLocaleString("en-ZA")} row{data.length === 1 ? "" : "s"}. Kudu has guessed what each column is; change any that are wrong, or choose &ldquo;Don&apos;t import&rdquo;. Two columns matched to the same thing are joined (e.g. First name + Surname).
@@ -217,7 +217,7 @@ export function CsvImport({ allowed, initialKind }: { allowed: Kind[]; initialKi
           </div>
 
           {/* Step 4: preview and import */}
-          <div className="card p-6">
+          <div className="card p-5">
             <h2 className="mb-1 text-lg font-semibold text-charcoal-800">4. Check and import</h2>
             <p className="mb-3 text-sm text-charcoal-500">The first rows as Kudu will read them:</p>
             {previewFields.length > 0 && (
@@ -273,7 +273,7 @@ export function CsvImport({ allowed, initialKind }: { allowed: Kind[]; initialKi
       )}
 
       {result && (
-        <div className="card p-6" role="status">
+        <div className="card p-5" role="status">
           <h2 className="mb-2 text-lg font-semibold text-charcoal-800">{error ? "Import stopped" : "Import finished"}</h2>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             <span className="rounded bg-emerald-100 px-2 py-1 font-medium text-emerald-900">{result.created} added</span>

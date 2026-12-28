@@ -173,7 +173,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <h2 className="mb-3 text-lg font-bold text-charcoal-800">Cashflow: money owed to you <span className="text-sm font-normal text-charcoal-500">(today, not limited to the period)</span></h2>
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Expected in</SectionTitle>
           <table className="w-full text-sm">
             <tbody>

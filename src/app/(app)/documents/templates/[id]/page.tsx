@@ -35,7 +35,7 @@ export default async function TemplatePage({ params, searchParams }: { params: P
             <label className="flex items-center gap-2"><input type="checkbox" name="showInPortal" defaultChecked={t.showInPortal} /> Customers see it in the customer portal</label>
           </div>
         </div>
-        <div className="card p-5">
+        <div className="card p-4">
           <TemplateEditor initial={{ appliesTo: t.appliesTo as DocSubject, title: t.title, body: t.body }} companyName={settings.companyName} />
         </div>
         <button className="btn-primary">Save template</button>

@@ -153,21 +153,21 @@ export default async function Dashboard() {
           {lowStock.length > 5 && ` and ${lowStock.length - 5} more`} →
         </Link>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="card group relative overflow-hidden p-4 transition-shadow hover:shadow-md sm:p-5">
+          <Link key={s.label} href={s.href} className="card group relative overflow-hidden px-4 py-3.5 transition-shadow hover:shadow-md">
             <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
-            <div className="flex items-center justify-between text-[13px] font-medium text-charcoal-500">
+            <div className="flex items-center justify-between text-xs font-medium text-charcoal-500">
               {s.label}
               <span className="text-charcoal-300 transition-colors group-hover:text-kudu-600" aria-hidden>→</span>
             </div>
-            <div className="mt-2 text-xl leading-tight sm:text-[26px] font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
+            <div className="mt-1 text-lg leading-tight sm:text-xl font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
             {s.sub && <div className="mt-1 text-sm font-medium text-kudu-600">{s.sub}</div>}
           </Link>
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card p-5">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="card p-4">
           <SectionTitle>Next 14 days</SectionTitle>
           {upcoming.length === 0 ? (
             <p className="text-sm text-charcoal-500">Nothing scheduled.</p>
@@ -185,7 +185,7 @@ export default async function Dashboard() {
             </ul>
           )}
         </div>
-        <div className="card p-5">
+        <div className="card p-4">
           <SectionTitle>Overdue invoices</SectionTitle>
           {overdue.length === 0 ? (
             <p className="text-sm text-charcoal-500">None. 👍</p>
@@ -204,7 +204,7 @@ export default async function Dashboard() {
             </ul>
           )}
         </div>
-        <div className="card p-5 lg:col-span-2">
+        <div className="card p-4 lg:col-span-2">
           <SectionTitle>Recent quotations</SectionTitle>
           {recentQuotes.length === 0 ? (
             <p className="text-sm text-charcoal-500">No quotations yet.</p>
@@ -251,22 +251,22 @@ async function TechnicianHome({ user, db }: { user: AppUser; db: TenantDb }) {
         actions={<Link href="/calendar" className="btn-outline">My calendar</Link>}
       />
       <TasksBanner db={db} user={user} />
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
-        <Link href="/job-cards" className="card relative overflow-hidden p-4 hover:shadow-md sm:p-5">
+      <div className="mb-5 grid grid-cols-2 gap-3">
+        <Link href="/job-cards" className="card relative overflow-hidden px-4 py-3.5 hover:shadow-md">
           <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
-          <div className="text-[13px] font-medium text-charcoal-500">My open jobs</div>
-          <div className="mt-2 text-xl font-semibold tracking-tight text-charcoal-900 tabular-nums sm:text-[26px]">{open.length}</div>
+          <div className="text-xs font-medium text-charcoal-500">My open jobs</div>
+          <div className="mt-1 text-lg font-semibold tracking-tight text-charcoal-900 tabular-nums sm:text-xl">{open.length}</div>
         </Link>
-        <Link href="/job-cards?status=COMPLETED" className="card relative overflow-hidden p-4 hover:shadow-md sm:p-5">
+        <Link href="/job-cards?status=COMPLETED" className="card relative overflow-hidden px-4 py-3.5 hover:shadow-md">
           <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
-          <div className="text-[13px] font-medium text-charcoal-500">Completed in the last 7 days</div>
-          <div className="mt-2 text-xl font-semibold tracking-tight text-charcoal-900 tabular-nums sm:text-[26px]">{done}</div>
+          <div className="text-xs font-medium text-charcoal-500">Completed in the last 7 days</div>
+          <div className="mt-1 text-lg font-semibold tracking-tight text-charcoal-900 tabular-nums sm:text-xl">{done}</div>
         </Link>
       </div>
       <OfflineAgent />
       <SectionTitle>My open jobs</SectionTitle>
       {open.length === 0 ? (
-        <div className="card p-5 text-sm text-charcoal-500">No open jobs are assigned to you.</div>
+        <div className="card p-4 text-sm text-charcoal-500">No open jobs are assigned to you.</div>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {open.map((j) => {
