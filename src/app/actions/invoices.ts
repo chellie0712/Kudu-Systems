@@ -15,6 +15,7 @@ import { contactForDoc } from "@/lib/contacts";
 import { autoSend, removePayment } from "@/lib/accounting/sync";
 import { emit } from "@/lib/workflows/events";
 import { refreshInvoicePaid } from "@/lib/invoicePayments";
+import { syncWarrantyNo } from "@/lib/warranty";
 
 /** Recalculate amount paid and set PAID / PARTIALLY_PAID / SENT accordingly. */
 async function refreshPaymentStatus(invoiceId: string) {
@@ -77,6 +78,7 @@ export async function saveInvoice(fd: FormData) {
       })
     : await db.invoice.create({ data: { ...data, contactId, number: await nextNumber("invoice"), items: { create: itemRows } } });
   await refreshPaymentStatus(inv.id);
+  await syncWarrantyNo(db, [before?.jobCardId, inv.jobCardId]);
   if (!id) await emit(db, "invoice.created", inv.id);
   await statusEvent(inv.id, before?.status ?? (id ? null : InvoiceStatus.DRAFT));
   await autoSend(db, inv.id);
@@ -96,7 +98,8 @@ export async function setInvoiceStatus(fd: FormData) {
     if (!maySend(approvalState(inv, settings))) redirect(`/invoices/${id}?err=${encodeURIComponent("This invoice needs approval before it can be sent.")}`);
   }
   const was = (await db.invoice.findUnique({ where: { id }, select: { status: true } }))?.status ?? null;
-  await db.invoice.update({ where: { id }, data: { status } });
+  const updated = await db.invoice.update({ where: { id }, data: { status } });
+  await syncWarrantyNo(db, [updated.jobCardId]);
   if (str(fd, "status") !== InvoiceStatus.CANCELLED) await refreshPaymentStatus(id);
   await statusEvent(id, was);
   await autoSend(db, id);
@@ -144,6 +147,7 @@ export async function deleteInvoice(fd: FormData) {
   const db = await tenantDb();
   await requirePermission("invoices.delete");
   const inv = await db.invoice.delete({ where: { id: str(fd, "id") } });
+  await syncWarrantyNo(db, [inv.jobCardId], [inv.number]);
   revalidatePath("/invoices");
   redirect(`/customers/${inv.customerId}?tab=invoices&msg=Invoice+deleted`);
 }

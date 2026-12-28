@@ -8,6 +8,7 @@ import { logStatusChange } from "./statusLog";
 import { labourLines, unbilled } from "./labour";
 import { computeTotals, copyLine } from "./totals";
 import { emit } from "./workflows/events";
+import { syncWarrantyNo } from "./warranty";
 
 /** Marks a draft or sent quotation accepted, e.g. once work or an invoice is made from it. */
 export async function markQuoteAccepted(db: PrismaClient, id: string) {
@@ -81,6 +82,7 @@ export async function invoiceFromJobCard(db: PrismaClient, jobCardId: string, se
       items: items.length ? { create: items.map((i, n) => ({ ...i, sortOrder: n })) } : undefined,
     },
   });
+  await syncWarrantyNo(db, [jc.id]);
   if (open.length) await db.timeEntry.updateMany({ where: { id: { in: open.map((e) => e.id) } }, data: { invoiceId: invoice.id } });
   await emit(db, "invoice.created", invoice.id);
   return { invoice, itemCount: items.length, withLabour: labour.length > 0 };

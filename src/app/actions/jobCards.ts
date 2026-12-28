@@ -19,6 +19,7 @@ import { deleteGoogleEvent } from "@/lib/google";
 import type { PhotoRef } from "@/components/JobCardEditors";
 import { CUSTOM_PREFIX } from "@/lib/jobStatus";
 import { withKnownStockItems } from "@/lib/catalog";
+import { syncWarrantyNo } from "@/lib/warranty";
 import { autoApplies, incompleteRequired, itemsFromTemplate, parseChecklists, parseItems, type ChecklistInput } from "@/lib/checklists";
 
 /** A status value from a form: a stage ("COMPLETED") or a custom status ("custom:<id>"). */
@@ -129,7 +130,7 @@ export async function saveJobCard(fd: FormData) {
     // Timestamp the signature when it is first given or re-signed.
     const signedAt = customerSignature ? (customerSignature !== before.customerSignature ? new Date() : before.signedAt) : null;
     if (canAssign && !assignment.customerId) throw new Error("Choose a customer");
-    await db.jobCard.update({ where: { id }, data: { ...data, warrantyNo: data.warrantyNo || before.number, signedAt } });
+    await db.jobCard.update({ where: { id }, data: { ...data, signedAt } });
     await logStatusChange(db, id, before, chosen, user.name);
   } else {
     if (!assignment.customerId) throw new Error("Choose a customer");
@@ -139,7 +140,6 @@ export async function saveJobCard(fd: FormData) {
         ...data,
         customerId: assignment.customerId,
         number,
-        warrantyNo: data.warrantyNo || number,
         quotationId: str(fd, "quotationId") || null,
         signedAt: customerSignature ? new Date() : null,
       },
@@ -188,6 +188,7 @@ export async function saveJobCard(fd: FormData) {
     }
   }
 
+  await syncWarrantyNo(db, [jcId]);
   const calendarError = await syncJobCardEvent(jcId);
   revalidatePath("/job-cards");
   revalidatePath("/calendar");

@@ -94,7 +94,7 @@ export async function loadDocData(db: PrismaClient, subject: DocSubject, id: str
           "job.areaTreated": j.areaTreated,
           "job.workDone": j.workDescription,
           "job.products": products,
-          "job.warrantyNo": j.warrantyNo || j.number,
+          "job.warrantyNo": j.warrantyNo,
           "job.warrantyStart": fmtDate(j.warrantyStart ?? j.jobDate),
           "job.warrantyEnd": fmtDate(j.warrantyEnd),
           "job.warrantyCovers": j.warrantyCovers.join(", "),

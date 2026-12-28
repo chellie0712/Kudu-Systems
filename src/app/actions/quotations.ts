@@ -13,6 +13,7 @@ import { addDays } from "@/lib/format";
 import { contactForDoc } from "@/lib/contacts";
 import { maySend, quoteApprovalState } from "@/lib/approval";
 import { emit } from "@/lib/workflows/events";
+import { syncWarrantyNo } from "@/lib/warranty";
 import { jobCardFromQuote, markQuoteAccepted } from "@/lib/conversions";
 
 /** Statuses that mean the quote went to the customer, so need approval first when it is switched on. */
@@ -142,6 +143,7 @@ export async function createInvoiceFromQuotation(fd: FormData) {
       },
     },
   });
+  await syncWarrantyNo(db, [inv.jobCardId]);
   await emit(db, "invoice.created", inv.id);
   await markQuoteAccepted(db, q.id);
   revalidatePath("/invoices");

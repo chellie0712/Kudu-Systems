@@ -108,7 +108,7 @@ export default async function SignOffPage({ params, searchParams }: { params: Pr
               <Row k="Active ingredients" v={ingredients.join(", ")} />
               <Row k="Checklists" v={checklists.length > 0 && checklists.map((l) => `${l.name}: ${l.items.filter((i) => i.done).length} of ${l.items.length} done`).join("\n")} />
               <Row k="Site assets checked" v={j.assetChecks.length > 0 && `${j.assetChecks.length} checked`} />
-              <Row k="Warranty" v={[j.warrantyNo || j.number, j.warrantyStart && `from ${fmtDate(j.warrantyStart)}`, j.warrantyEnd && `to ${fmtDate(j.warrantyEnd)}`].filter(Boolean).join(" ")} />
+              <Row k="Warranty" v={[j.warrantyNo, j.warrantyStart && `from ${fmtDate(j.warrantyStart)}`, j.warrantyEnd && `to ${fmtDate(j.warrantyEnd)}`].filter(Boolean).join(" ")} />
               <Row k="Warranty covers" v={j.warrantyCovers.join(", ")} />
               <Row k="Comments / recommendations" v={j.warrantyComments} />
             </section>
