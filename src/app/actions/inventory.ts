@@ -37,7 +37,7 @@ export async function saveStockItem(fd: FormData) {
     lineNotes: str(fd, "lineNotes").slice(0, 5000),
     active: id ? fd.get("active") === "on" : true,
   };
-  if (!data.name) go(back(fd, "/inventory"), "err", "The item needs a name.");
+  if (!data.name) go(back(fd, id ? `/inventory/${id}` : "/inventory/new"), "err", "The item needs a name.");
   if (data.kind === "SERVICE") {
     // A service never holds stock, so it can't keep quantities from when it was a product.
     data.reorderLevel = 0;
@@ -77,10 +77,10 @@ export async function saveStockLocation(fd: FormData) {
     userId: type === "VAN" ? str(fd, "userId") || null : null,
     active: id ? fd.get("active") === "on" : true,
   };
-  if (!data.name) go("/inventory", "err", "The location needs a name.", "#locations");
+  if (!data.name) go("/inventory?tab=locations", "err", "The location needs a name.");
   if (id) await db.stockLocation.update({ where: { id }, data });
   else await db.stockLocation.create({ data });
-  go("/inventory", "msg", "Location saved", "#locations");
+  go("/inventory?tab=locations", "msg", "Location saved");
 }
 
 // ---------- Stock movements ----------

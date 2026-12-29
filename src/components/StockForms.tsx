@@ -48,10 +48,10 @@ const Note = ({ placeholder }: { placeholder: string }) => (
 export function StockMovementForms({ items, locations, itemId, returnTo }: { items: Item[]; locations: Loc[]; itemId?: string; returnTo: string }) {
   const warehouse = locations.find((l) => l.type === "WAREHOUSE")?.id;
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <form action={receiveStock} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="returnTo" value={returnTo} />
-        <span className="w-24 pb-2 text-sm font-bold text-charcoal-700">Receive</span>
+        <span className="w-24 pb-1.5 text-[13px] font-semibold text-charcoal-700">Receive</span>
         <ItemSelect items={items} itemId={itemId} />
         <LocSelect name="locationId" label="Into" locations={locations} defaultValue={warehouse} />
         <Qty />
@@ -64,7 +64,7 @@ export function StockMovementForms({ items, locations, itemId, returnTo }: { ite
       </form>
       <form action={transferStock} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="returnTo" value={returnTo} />
-        <span className="w-24 pb-2 text-sm font-bold text-charcoal-700">Transfer</span>
+        <span className="w-24 pb-1.5 text-[13px] font-semibold text-charcoal-700">Transfer</span>
         <ItemSelect items={items} itemId={itemId} />
         <LocSelect name="fromLocationId" label="From" locations={locations} defaultValue={warehouse} />
         <LocSelect name="toLocationId" label="To" locations={locations} />
@@ -74,7 +74,7 @@ export function StockMovementForms({ items, locations, itemId, returnTo }: { ite
       </form>
       <form action={adjustStock} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="returnTo" value={returnTo} />
-        <span className="w-24 pb-2 text-sm font-bold text-charcoal-700">Stock count</span>
+        <span className="w-24 pb-1.5 text-[13px] font-semibold text-charcoal-700">Stock count</span>
         <ItemSelect items={items} itemId={itemId} />
         <LocSelect name="locationId" label="At" locations={locations} />
         <Qty name="counted" label="Counted" />
@@ -94,26 +94,27 @@ const KIND_OPTIONS = [
 ] as const;
 
 /** Add or edit a stock item. */
-export function StockItemForm({ item }: { item?: StockItem }) {
+export function StockItemForm({ item, kind }: { item?: StockItem; kind?: "PRODUCT" | "SERVICE" }) {
   return (
     <form action={saveStockItem} className="group/item grid gap-3 sm:grid-cols-6">
       {item && <input type="hidden" name="id" value={item.id} />}
+      {!item && <input type="hidden" name="returnTo" value="/inventory/new" />}
       <fieldset className="sm:col-span-6">
-        <legend className="label">Is this a product or a service?</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <legend className="label">Type</legend>
+        <div className="inline-flex rounded-md border border-charcoal-200 bg-charcoal-50 p-0.5">
           {KIND_OPTIONS.map((o) => (
             <label
               key={o.value}
-              className="flex cursor-pointer items-start gap-2 rounded-md border border-charcoal-200 p-3 text-sm hover:bg-charcoal-50 has-[:checked]:border-kudu-600 has-[:checked]:bg-kudu-50"
+              title={o.text}
+              className="cursor-pointer rounded px-4 py-1 text-[13px] font-medium text-charcoal-600 hover:text-charcoal-900 has-[:checked]:bg-white has-[:checked]:text-kudu-700 has-[:checked]:shadow-sm"
             >
-              <input type="radio" name="kind" value={o.value} defaultChecked={(item?.kind ?? "PRODUCT") === o.value} className="mt-0.5 accent-kudu-600" />
-              <span>
-                <span className="block font-semibold">{o.title}</span>
-                <span className="block text-xs text-charcoal-600">{o.text}</span>
-              </span>
+              <input type="radio" name="kind" value={o.value} defaultChecked={(kind ?? item?.kind ?? "PRODUCT") === o.value} className="sr-only" />
+              {o.title}
             </label>
           ))}
         </div>
+        <p className="mt-1 text-xs text-charcoal-500 group-has-[input[name=kind][value=SERVICE]:checked]/item:hidden">{KIND_OPTIONS[0].text}</p>
+        <p className="mt-1 hidden text-xs text-charcoal-500 group-has-[input[name=kind][value=SERVICE]:checked]/item:block">{KIND_OPTIONS[1].text}</p>
       </fieldset>
       <label className="block sm:col-span-3">
         <span className="label">Name</span>
@@ -145,7 +146,7 @@ export function StockItemForm({ item }: { item?: StockItem }) {
       </label>
       <label className="block sm:col-span-6">
         <span className="label">Notes on quotes, job cards &amp; invoices</span>
-        <textarea name="lineNotes" rows={3} defaultValue={item?.lineNotes} className="input" placeholder="Filled in as the comment under the line each time this item is picked. You can still change it on the document." />
+        <textarea name="lineNotes" rows={2} defaultValue={item?.lineNotes} className="input" placeholder="Filled in as the comment under the line each time this item is picked. You can still change it on the document." />
       </label>
       <label className="block sm:col-span-6">
         <span className="label">Internal notes (never printed)</span>
