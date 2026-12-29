@@ -4,8 +4,9 @@ import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { money } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { fmtQty, stockOverview } from "@/lib/inventory";
-import { saveStockLocation } from "@/app/actions/inventory";
+import { fmtQty, roundQty, stockOverview } from "@/lib/inventory";
+import { deleteStockItems, saveStockLocation } from "@/app/actions/inventory";
+import { INVENTORY_BULK_FORM_ID, InventoryBulkDeleteBar, InventorySelectAll } from "@/components/InventoryBulkDelete";
 import { Empty, Flash, PageHeader, SectionTitle } from "@/components/ui";
 import { StockMovementForms } from "@/components/StockForms";
 import { MovementTable } from "@/components/MovementTable";
@@ -23,6 +24,7 @@ const TYPES = [
   { value: "PRODUCT", label: "Products" },
   { value: "SERVICE", label: "Services" },
   { value: "low", label: "Low stock" },
+  { value: "inactive", label: "Inactive items" },
 ];
 
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ msg?: string; err?: string; show?: string; tab?: string; type?: string; q?: string }> }) {
@@ -33,6 +35,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "items";
   const type = sp.show === "low" ? "low" : TYPES.some((t) => t.value === sp.type) ? sp.type! : "";
   const manage = can(user, "inventory.manage");
+  const canDelete = can(user, "inventory.delete");
   const [products, services, allLocations, settings, people, recent, inactive] = await Promise.all([
     stockOverview(db),
     db.stockItem.findMany({ where: { active: true, kind: "SERVICE" }, orderBy: { name: "asc" } }),
@@ -48,6 +51,15 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       : Promise.resolve([]),
     db.stockItem.count({ where: { active: false } }),
   ]);
+  const inactiveRows =
+    type === "inactive"
+      ? (await db.stockItem.findMany({ where: { active: false }, include: { levels: { select: { locationId: true, quantity: true } } }, orderBy: { name: "asc" } })).map((i) => ({
+          ...i,
+          total: roundQty(i.levels.reduce((s, l) => s + l.quantity, 0)),
+          low: false,
+          service: i.kind === "SERVICE",
+        }))
+      : [];
   const locations = allLocations.filter((l) => l.active);
   const sym = settings.currencySymbol;
   const low = products.filter((i) => i.low);
@@ -58,6 +70,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const rows = [
     ...(type === "" || type === "PRODUCT" || type === "low" ? products.filter((i) => type !== "low" || i.low).map((i) => ({ ...i, service: false })) : []),
     ...(type === "" || type === "SERVICE" ? services.map((s) => ({ ...s, levels: [] as { locationId: string; quantity: number }[], total: 0, low: false, service: true })) : []),
+    ...inactiveRows,
   ]
     .filter((i) => !needle || i.name.toLowerCase().includes(needle) || i.sku.toLowerCase().includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -106,6 +119,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <button className="btn-dark">Filter</button>
             {(type || q) && <Link href="/inventory" className="text-[13px] text-charcoal-500 hover:text-kudu-600">Clear</Link>}
           </form>
+          {canDelete && (
+            <form id={INVENTORY_BULK_FORM_ID} action={deleteStockItems}>
+              <input type="hidden" name="returnTo" value={`/inventory?${new URLSearchParams({ ...(type ? { type } : {}), ...(q ? { q } : {}) })}`} />
+            </form>
+          )}
+          {canDelete && rows.length > 0 && <InventoryBulkDeleteBar total={rows.length} />}
           <div className="card overflow-x-auto">
             {rows.length === 0 ? (
               <Empty>{products.length + services.length === 0 ? "No items yet. Use “+ New item” to add your products and services." : "Nothing matches."}</Empty>
@@ -113,6 +132,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <table className="table">
                 <thead>
                   <tr>
+                    {canDelete && <th className="w-8"><InventorySelectAll /></th>}
                     <th>Item</th>
                     <th>Type</th>
                     <th>Code</th>
@@ -126,6 +146,11 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 <tbody>
                   {rows.map((i) => (
                     <tr key={i.id}>
+                      {canDelete && (
+                        <td>
+                          <input type="checkbox" form={INVENTORY_BULK_FORM_ID} name="ids" value={i.id} aria-label={`Select ${i.name}`} className="block accent-kudu-600" />
+                        </td>
+                      )}
                       <td><Link href={`/inventory/${i.id}`} className="font-semibold text-kudu-600 hover:underline">{i.name}</Link></td>
                       <td><KindBadge service={i.service} /></td>
                       <td className="text-charcoal-600">{i.sku}</td>
@@ -152,7 +177,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               </table>
             )}
           </div>
-          {inactive > 0 && <p className="mt-2 text-xs text-charcoal-500">{inactive} inactive item{inactive === 1 ? "" : "s"} hidden.</p>}
+          {inactive > 0 && type !== "inactive" && <p className="mt-2 text-xs text-charcoal-500">{inactive} inactive item{inactive === 1 ? "" : "s"} hidden. <Link href="/inventory?type=inactive" className="text-kudu-600 hover:underline">Show them</Link></p>}
         </>
       )}
 
