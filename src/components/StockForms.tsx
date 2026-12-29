@@ -88,21 +88,36 @@ export function StockMovementForms({ items, locations, itemId, returnTo }: { ite
   );
 }
 
+const KIND_OPTIONS = [
+  { value: "PRODUCT", title: "Product", text: "Physical stock. Quantities are counted in the warehouse and vans." },
+  { value: "SERVICE", title: "Service", text: "Labour or work done. Sold on quotes, job cards and invoices; no stock is counted anywhere." },
+] as const;
+
 /** Add or edit a stock item. */
 export function StockItemForm({ item }: { item?: StockItem }) {
   return (
-    <form action={saveStockItem} className="grid gap-3 sm:grid-cols-6">
+    <form action={saveStockItem} className="group/item grid gap-3 sm:grid-cols-6">
       {item && <input type="hidden" name="id" value={item.id} />}
-      <label className="block sm:col-span-2">
+      <fieldset className="sm:col-span-6">
+        <legend className="label">Is this a product or a service?</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {KIND_OPTIONS.map((o) => (
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-start gap-2 rounded-md border border-charcoal-200 p-3 text-sm hover:bg-charcoal-50 has-[:checked]:border-kudu-600 has-[:checked]:bg-kudu-50"
+            >
+              <input type="radio" name="kind" value={o.value} defaultChecked={(item?.kind ?? "PRODUCT") === o.value} className="mt-0.5 accent-kudu-600" />
+              <span>
+                <span className="block font-semibold">{o.title}</span>
+                <span className="block text-xs text-charcoal-600">{o.text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="block sm:col-span-3">
         <span className="label">Name</span>
         <input name="name" required defaultValue={item?.name} className="input" placeholder="e.g. Cypermethrin 200 EC" />
-      </label>
-      <label className="block">
-        <span className="label">Type</span>
-        <select name="kind" defaultValue={item?.kind ?? "PRODUCT"} className="input">
-          <option value="PRODUCT">Product (stock counted)</option>
-          <option value="SERVICE">Service (no stock)</option>
-        </select>
       </label>
       <label className="block sm:col-span-2">
         <span className="label">Code / SKU</span>
@@ -123,8 +138,9 @@ export function StockItemForm({ item }: { item?: StockItem }) {
         <span className="label">Sell price / unit (excl. VAT)</span>
         <input name="sellPrice" inputMode="decimal" defaultValue={item ? centsToInput(item.sellPrice) : ""} className="input" />
       </label>
-      <label className="block sm:col-span-2">
-        <span className="label">Warn when total is at or below (products)</span>
+      {/* Hidden while "Service" is ticked: a service keeps no stock, so there is nothing to reorder. */}
+      <label className="block sm:col-span-2 group-has-[input[name=kind][value=SERVICE]:checked]/item:hidden">
+        <span className="label">Warn when total is at or below</span>
         <input name="reorderLevel" type="number" step="0.001" min="0" defaultValue={item?.reorderLevel || ""} className="input" placeholder="0 = no warning" />
       </label>
       <label className="block sm:col-span-6">

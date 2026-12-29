@@ -36,6 +36,10 @@ export async function applyMovement(
     userName: string;
   },
 ) {
+  // Services are sold, never stocked: no quantity is ever kept for them at any location.
+  const item = await tx.stockItem.findUnique({ where: { id: m.itemId }, select: { kind: true, name: true } });
+  if (!item) throw new Error("Stock item not found.");
+  if (item.kind === "SERVICE") throw new Error(`${item.name} is a service, so no stock is kept for it.`);
   const qty = roundQty(m.quantity);
   const change = async (locationId: string, delta: number) =>
     tx.stockLevel.upsert({
@@ -75,6 +79,12 @@ export async function stockOverview(db: TenantDb) {
     const total = roundQty(i.levels.reduce((s, l) => s + l.quantity, 0));
     return { ...i, total, low: i.reorderLevel > 0 && total <= i.reorderLevel };
   });
+}
+
+/** Returns an error message when the item is a service (no stock is kept), else null. */
+export async function serviceStockError(db: Pick<TenantDb, "stockItem">, itemId: string): Promise<string | null> {
+  const item = await db.stockItem.findUnique({ where: { id: itemId }, select: { kind: true, name: true } });
+  return item?.kind === "SERVICE" ? `${item.name} is a service, so no stock is kept for it.` : null;
 }
 
 /** Text for a movement's "from → to" column. */

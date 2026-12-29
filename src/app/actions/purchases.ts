@@ -54,7 +54,7 @@ export async function savePurchaseOrder(fd: FormData) {
   if (!supplier) go(path, "err", "Who is the supplier?");
   if (!lines.length) go(path, "err", "Add at least one line.");
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter(Boolean))];
-  const known = new Set((await db.stockItem.findMany({ where: { id: { in: itemIds } }, select: { id: true } })).map((i) => i.id));
+  const known = new Set((await db.stockItem.findMany({ where: { id: { in: itemIds }, kind: "PRODUCT" }, select: { id: true } })).map((i) => i.id));
   const vatRate = num(fd, "vatRate", settings.vatRate);
   const totals = computeTotals(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: "", unitPrice: l.unitCost })), vatRate, 0);
   const locationId = str(fd, "locationId");
@@ -137,13 +137,15 @@ export async function receivePo(fd: FormData) {
     .map((l) => ({ line: l, qty: roundQty(Math.max(0, Number(str(fd, `recv_${l.id}`).replace(",", ".")) || 0)) }))
     .filter((r) => r.qty > 0);
   if (!got.length) go(path, "err", "Enter how many of each line arrived.");
+  // Lines for items that are services (or were changed to one) are received without stock.
+  const services = new Set((await db.stockItem.findMany({ where: { id: { in: got.map((g) => g.line.itemId).filter((x): x is string => !!x) }, kind: "SERVICE" }, select: { id: true } })).map((i) => i.id));
   const locationId = str(fd, "locationId");
-  const needsLocation = got.some((r) => r.line.itemId);
+  const needsLocation = got.some((r) => r.line.itemId && !services.has(r.line.itemId));
   const location = locationId ? await db.stockLocation.findFirst({ where: { id: locationId, active: true }, select: { id: true } }) : null;
   if (needsLocation && !location) go(path, "err", "Choose where the stock goes.");
   await db.$transaction(async (tx) => {
     for (const { line, qty } of got) {
-      if (line.itemId) {
+      if (line.itemId && !services.has(line.itemId)) {
         await applyMovement(tx, { itemId: line.itemId, kind: "RECEIVE", quantity: qty, toLocationId: location!.id, note: `${po.number} · ${po.supplier}`, userId: user.id, userName: user.name });
         // Receiving at the order's price updates the item's cost price, as with Inventory → Receive.
         await tx.stockItem.update({ where: { id: line.itemId }, data: { costPrice: line.unitCost } });
