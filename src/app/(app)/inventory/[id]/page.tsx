@@ -49,49 +49,49 @@ export default async function StockItemPage({ params, searchParams }: { params: 
       <Flash message={err} tone="error" />
 
       {service ? (
-        <div className="card mb-6 p-6">
+        <div className="card mb-4 p-4">
           <SectionTitle>No stock kept</SectionTitle>
-          <p className="text-sm text-charcoal-600">
+          <p className="text-[13px] text-charcoal-600">
             This is a service, so no quantity is counted in the warehouse or vans. It is sold on quotations, job cards and invoices only.
             To count stock for it, change it to a product under Item details.
           </p>
         </div>
       ) : (
-        <div className="card mb-6 p-6">
+        <div className="card mb-4 p-4">
           <SectionTitle>On hand</SectionTitle>
           <div className="flex flex-wrap gap-3">
-            <div className={`rounded-md border-l-4 border-kudu-600 bg-charcoal-50 px-4 py-2 ${item.reorderLevel > 0 && total <= item.reorderLevel ? "text-kudu-700" : ""}`}>
+            <div className={`rounded-md border-l-4 border-kudu-600 bg-charcoal-50 px-3 py-1.5 ${item.reorderLevel > 0 && total <= item.reorderLevel ? "text-kudu-700" : ""}`}>
               <div className="text-xs font-semibold text-charcoal-500 uppercase">Total</div>
-              <div className="text-xl font-bold">{fmtQty(total, item.unit)}</div>
+              <div className="text-lg font-semibold">{fmtQty(total, item.unit)}</div>
               {item.reorderLevel > 0 && <div className="text-xs">reorder at ≤ {fmtQty(item.reorderLevel)}</div>}
             </div>
             {levels.map((l) => (
-              <div key={l.locationId} className="rounded-md bg-charcoal-50 px-4 py-2">
+              <div key={l.locationId} className="rounded-md bg-charcoal-50 px-3 py-1.5">
                 <div className="text-xs font-semibold text-charcoal-500">{l.location.name}{l.location.type === "VAN" ? " (van)" : ""}</div>
-                <div className={`text-lg font-semibold tabular-nums ${l.quantity < 0 ? "text-kudu-600" : ""}`}>{fmtQty(l.quantity)}</div>
+                <div className={`text-base font-semibold tabular-nums ${l.quantity < 0 ? "text-kudu-600" : ""}`}>{fmtQty(l.quantity)}</div>
               </div>
             ))}
           </div>
-          {total < 0 && <p className="mt-2 text-sm text-kudu-700">The total is below zero: more was used than was booked in. Receive the missing stock or do a stock count.</p>}
+          {total < 0 && <p className="mt-2 text-[13px] text-kudu-700">The total is below zero: more was used than was booked in. Receive the missing stock or do a stock count.</p>}
         </div>
       )}
 
       {manage && !service && locations.length > 0 && (
-        <div className="card mb-6 p-6">
+        <div className="card mb-4 p-4">
           <SectionTitle>Move stock</SectionTitle>
           <StockMovementForms items={[item]} itemId={item.id} locations={locations} returnTo={`/inventory/${item.id}`} />
         </div>
       )}
 
       {manage && (
-        <div className="card mb-6 p-6">
+        <div className="card mb-4 p-4">
           <SectionTitle>Item details</SectionTitle>
           <StockItemForm item={item} />
         </div>
       )}
 
-      <div className="card mb-6 overflow-x-auto">
-        <div className="p-6 pb-0"><SectionTitle>History</SectionTitle></div>
+      <div className="card mb-4 overflow-x-auto">
+        <div className="px-4 pt-4"><SectionTitle>History</SectionTitle></div>
         {item.movements.length === 0 ? <Empty>{service ? "No stock movements: services keep no stock." : "No movements yet."}</Empty> : <MovementTable rows={item.movements} />}
       </div>
 
