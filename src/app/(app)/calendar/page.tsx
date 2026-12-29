@@ -32,7 +32,7 @@ export default async function CalendarPage({
   ]);
 
   // Older links used ?month=YYYY-MM and ?day=YYYY-MM-DD.
-  const view: View = VIEWS.some((v) => v.key === sp.view) ? (sp.view as View) : sp.day ? "day" : "week";
+  const view: View = VIEWS.some((v) => v.key === sp.view) ? (sp.view as View) : sp.day ? "day" : "month";
   const date = [sp.date, sp.day, sp.month ? `${sp.month}-01` : undefined].find((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d)) ?? dayKey(new Date());
   const offsetMin = Math.round(tzOffset(new Date(), APP_TIMEZONE) / 60000);
   const tzLabel = `GMT${offsetMin >= 0 ? "+" : "-"}${String(Math.floor(Math.abs(offsetMin) / 60)).padStart(2, "0")}${offsetMin % 60 ? `:${String(Math.abs(offsetMin) % 60).padStart(2, "0")}` : ""}`;
