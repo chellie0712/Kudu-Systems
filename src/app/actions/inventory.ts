@@ -66,6 +66,28 @@ export async function deleteStockItem(fd: FormData) {
   go("/inventory", "msg", "Item deleted");
 }
 
+/** Deletes the ticked items on the Inventory list. Items already billed on an invoice are kept (made inactive instead). */
+export async function deleteStockItems(fd: FormData) {
+  const db = await tenantDb();
+  await requirePermission("inventory.delete");
+  const returnTo = back(fd, "/inventory");
+  const ids = [...new Set(fd.getAll("ids").map(String).filter(Boolean))];
+  if (!ids.length) go(returnTo, "err", "Tick the items you want to delete first.");
+  if (str(fd, "confirmText").toUpperCase() !== "DELETE") go(returnTo, "err", "Type DELETE to confirm.");
+  const billed = await db.stockMovement.groupBy({ by: ["itemId"], where: { itemId: { in: ids }, invoiceId: { not: null } } });
+  const keep = new Set(billed.map((b) => b.itemId));
+  const del = ids.filter((id) => !keep.has(id));
+  const { count } = await db.stockItem.deleteMany({ where: { id: { in: del } } }); // levels and movements go with them
+  if (keep.size) await db.stockItem.updateMany({ where: { id: { in: [...keep] } }, data: { active: false } });
+  revalidatePath("/inventory");
+  go(
+    returnTo,
+    "msg",
+    `${count} item${count === 1 ? "" : "s"} deleted.` +
+      (keep.size ? ` ${keep.size} item${keep.size === 1 ? " is" : "s are"} on invoices, so ${keep.size === 1 ? "it was" : "they were"} made inactive instead of deleted.` : ""),
+  );
+}
+
 export async function saveStockLocation(fd: FormData) {
   const db = await tenantDb();
   await requirePermission("inventory.manage");
