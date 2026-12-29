@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { StockLocationType } from "@prisma/client";
 import { requirePermission, requireUser } from "@/auth";
-import { tenantDb } from "@/lib/db";
+import { tenantDb, type TenantDb } from "@/lib/db";
 import { num, str } from "@/lib/form";
 import { toCents } from "@/lib/format";
 import { can, canAccessJobCard } from "@/lib/permissions";
-import { applyMovement, roundQty } from "@/lib/inventory";
+import { applyMovement, fmtQty, roundQty, serviceStockError } from "@/lib/inventory";
 import { computeTotals } from "@/lib/totals";
 
 const go = (path: string, kind: "msg" | "err", text: string, hash = ""): never =>
@@ -38,6 +38,19 @@ export async function saveStockItem(fd: FormData) {
     active: id ? fd.get("active") === "on" : true,
   };
   if (!data.name) go(back(fd, "/inventory"), "err", "The item needs a name.");
+  if (data.kind === "SERVICE") {
+    // A service never holds stock, so it can't keep quantities from when it was a product.
+    data.reorderLevel = 0;
+    if (id) {
+      const held = await db.stockLevel.findMany({ where: { itemId: id, NOT: { quantity: 0 } }, include: { location: { select: { name: true } } } });
+      if (held.length)
+        go(
+          `/inventory/${id}`,
+          "err",
+          `This item still has stock on hand (${held.map((l) => `${l.location.name}: ${fmtQty(l.quantity)}`).join(", ")}). Do a stock count to 0 at each location first, then change it to a service.`,
+        );
+    }
+  }
   const item = id ? await db.stockItem.update({ where: { id }, data }) : await db.stockItem.create({ data });
   revalidatePath("/inventory");
   go(id ? `/inventory/${item.id}` : "/inventory", "msg", "Item saved");
@@ -72,6 +85,11 @@ export async function saveStockLocation(fd: FormData) {
 
 // ---------- Stock movements ----------
 
+async function refuseService(db: TenantDb, itemId: string, path: string, hash = "") {
+  const msg = await serviceStockError(db, itemId);
+  if (msg) go(path, "err", msg, hash);
+}
+
 function qtyFrom(fd: FormData): number {
   return roundQty(num(fd, "quantity", 0));
 }
@@ -84,6 +102,7 @@ export async function receiveStock(fd: FormData) {
   const locationId = str(fd, "locationId");
   const quantity = qtyFrom(fd);
   if (!itemId || !locationId || quantity <= 0) go(to, "err", "Choose an item, a location and a quantity above 0.");
+  await refuseService(db, itemId, to);
   const cost = str(fd, "costPrice");
   await db.$transaction(async (tx) => {
     await applyMovement(tx, { itemId, kind: "RECEIVE", quantity, toLocationId: locationId, note: str(fd, "note"), userId: user.id, userName: user.name });
@@ -104,6 +123,7 @@ export async function transferStock(fd: FormData) {
   const quantity = qtyFrom(fd);
   if (!itemId || !fromLocationId || !toLocationId || quantity <= 0) go(to, "err", "Choose an item, both locations and a quantity above 0.");
   if (fromLocationId === toLocationId) go(to, "err", "Choose two different locations.");
+  await refuseService(db, itemId, to);
   await db.$transaction((tx) => applyMovement(tx, { itemId, kind: "TRANSFER", quantity, fromLocationId, toLocationId, note: str(fd, "note"), userId: user.id, userName: user.name }));
   revalidatePath("/inventory");
   go(to, "msg", "Stock transferred");
@@ -118,6 +138,7 @@ export async function adjustStock(fd: FormData) {
   const locationId = str(fd, "locationId");
   const raw = str(fd, "counted");
   if (!itemId || !locationId || raw === "") go(to, "err", "Choose an item and a location, and enter the counted quantity.");
+  await refuseService(db, itemId, to);
   const counted = roundQty(num(fd, "counted", 0));
   const level = await db.stockLevel.findUnique({ where: { itemId_locationId: { itemId, locationId } } });
   const delta = roundQty(counted - (level?.quantity ?? 0));
@@ -141,6 +162,7 @@ export async function useStockOnJob(fd: FormData) {
   const locationId = str(fd, "locationId");
   const quantity = qtyFrom(fd);
   if (!itemId || !locationId || quantity <= 0) go(path, "err", "Choose a product, where it came from, and a quantity above 0.", "#stock");
+  await refuseService(db, itemId, path, "#stock");
   if (!can(user, "inventory.manage")) {
     // Technicians book stock out of their own van only.
     const van = await db.stockLocation.findFirst({ where: { id: locationId, type: "VAN", userId: user.id } });
