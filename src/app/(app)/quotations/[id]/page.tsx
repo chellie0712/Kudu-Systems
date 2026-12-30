@@ -21,6 +21,7 @@ import { Flash, PageHeader, StatusBadge } from "@/components/ui";
 import { QuotationSheet } from "@/components/DocSheets";
 import { ConfirmButton, PrintButton } from "@/components/ConfirmButton";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
+import { DocEmailHistory, EmailDocButton } from "@/components/DocEmailHistory";
 
 import { LinkedTasks } from "@/components/Tasks";
 import { LinkedDocuments } from "@/components/LinkedDocuments";
@@ -73,6 +74,7 @@ export default async function QuotationPage({
             <Link href={`/quotations/${q.id}/edit`} className="btn-outline">Edit</Link>
             <PrintButton />
             <DownloadPdfButton path={`/quotations/${q.id}`} name={q.number} />
+            {can(user, "quotations.edit") && !blocked && <EmailDocButton kind="QUOTE" id={q.id} />}
           </>
         }
       />
@@ -121,6 +123,7 @@ export default async function QuotationPage({
 
       <QuotationSheet q={q} settings={settings} />
 
+      <DocEmailHistory db={db} kind="QUOTE" docId={q.id} className="mx-auto mt-6 max-w-4xl" />
       <LinkedTasks db={db} user={user} link={{ quotationId: q.id }} returnTo={`/quotations/${q.id}`} className="mx-auto mt-6 max-w-4xl" />
       <LinkedDocuments db={db} user={user} link={{ quotationId: q.id }} subject="quote" subjectId={q.id} returnTo={`/quotations/${q.id}`} className="mx-auto mt-6 max-w-4xl" />
 

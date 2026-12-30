@@ -8,13 +8,17 @@ export type Address = { email: string; name?: string };
 
 export type MailMessage = {
   from: Address;
-  to: Address;
+  to: Address | Address[];
+  cc?: Address[];
   replyTo?: Address;
   subject: string;
   text: string;
   html: string;
   headers?: Record<string, string>;
+  attachments?: Attachment[];
 };
+
+export type Attachment = { filename: string; contentType: string; content: Uint8Array };
 
 const CRLF = "\r\n";
 
@@ -44,8 +48,15 @@ export function formatAddress(a: Address): string {
 }
 
 /** Base64 body, wrapped at 76 characters as MIME requires. */
-function b64(body: string): string {
-  return (Buffer.from(body, "utf8").toString("base64").match(/.{1,76}/g) ?? []).join(CRLF);
+function b64(body: string | Uint8Array): string {
+  const buf = typeof body === "string" ? Buffer.from(body, "utf8") : Buffer.from(body);
+  return (buf.toString("base64").match(/.{1,76}/g) ?? []).join(CRLF);
+}
+
+/** A file name safe for a MIME header (RFC 2231 for anything that isn't plain ASCII). */
+function fileParam(name: string, param: string): string {
+  const n = name.replace(/[\r\n"\\]+/g, " ").trim() || "attachment";
+  return /^[\x20-\x7e]*$/.test(n) ? `${param}="${n}"` : `${param}*=UTF-8''${encodeURIComponent(n)}`;
 }
 
 const clean = (v: string) => v.replace(/[\r\n]+/g, " ");
@@ -53,20 +64,22 @@ const clean = (v: string) => v.replace(/[\r\n]+/g, " ");
 export function buildMime(m: MailMessage): string {
   const boundary = `kudu_${randomBytes(12).toString("hex")}`;
   const domain = m.from.email.split("@")[1] || "kudu.local";
+  const to = Array.isArray(m.to) ? m.to : [m.to];
+  const files = m.attachments ?? [];
+  const mixed = `kudu_mx_${randomBytes(12).toString("hex")}`;
   const headers: [string, string][] = [
     ["From", formatAddress(m.from)],
-    ["To", formatAddress(m.to)],
+    ["To", to.map(formatAddress).join(", ")],
+    ...(m.cc?.length ? [["Cc", m.cc.map(formatAddress).join(", ")] as [string, string]] : []),
     ...(m.replyTo ? [["Reply-To", formatAddress(m.replyTo)] as [string, string]] : []),
     ["Subject", encodeHeader(clean(m.subject))],
     ["Date", new Date().toUTCString().replace("GMT", "+0000")],
     ["Message-ID", `<${randomBytes(16).toString("hex")}@${domain}>`],
     ["MIME-Version", "1.0"],
     ...Object.entries(m.headers ?? {}).map(([k, v]) => [k, clean(v)] as [string, string]),
-    ["Content-Type", `multipart/alternative; boundary="${boundary}"`],
+    ["Content-Type", files.length ? `multipart/mixed; boundary="${mixed}"` : `multipart/alternative; boundary="${boundary}"`],
   ];
-  return [
-    ...headers.map(([k, v]) => `${k}: ${v}`),
-    "",
+  const alternative = [
     `--${boundary}`,
     "Content-Type: text/plain; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
@@ -78,6 +91,24 @@ export function buildMime(m: MailMessage): string {
     "",
     b64(m.html),
     `--${boundary}--`,
+  ];
+  if (!files.length) return [...headers.map(([k, v]) => `${k}: ${v}`), "", ...alternative, ""].join(CRLF);
+  return [
+    ...headers.map(([k, v]) => `${k}: ${v}`),
+    "",
+    `--${mixed}`,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    ...alternative,
+    ...files.flatMap((f) => [
+      `--${mixed}`,
+      `Content-Type: ${f.contentType}; ${fileParam(f.filename, "name")}`,
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; ${fileParam(f.filename, "filename")}`,
+      "",
+      b64(f.content),
+    ]),
+    `--${mixed}--`,
     "",
   ].join(CRLF);
 }

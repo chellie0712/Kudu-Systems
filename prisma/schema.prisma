@@ -1752,3 +1752,66 @@ model ImportBatch {
 
   @@index([createdAt])
 }
+
+// ---------- Emailing quotations, job cards and invoices to customers ----------
+
+enum DocEmailKind {
+  QUOTE
+  JOB_CARD
+  INVOICE
+}
+
+/// The company's own sending address for quotations, job cards and invoices (one per company).
+/// Separate from each user's MailAccount, which is only for email campaigns.
+model CompanyMailbox {
+  id          Int          @id @default(1)
+  provider    MailProvider
+  email       String // the address customers see and reply to
+  fromName    String       @default("") // e.g. "Kudu Pest Control Accounts"
+  replyTo     String       @default("") // optional: replies go here instead
+  secret      String       @db.Text // encrypted (src/lib/secret.ts): refresh token, or SMTP password
+  smtpHost    String       @default("")
+  smtpPort    Int          @default(587)
+  smtpSecure  Boolean      @default(false)
+  smtpUser    String       @default("")
+  connectedBy String       @default("")
+  lastError   String       @default("")
+  lastUsedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+/// A standard email for one kind of document, with {{merge_fields}}. One default per kind.
+model DocEmailTemplate {
+  id        String       @id @default(cuid())
+  kind      DocEmailKind
+  name      String
+  subject   String
+  body      String       @db.Text
+  isDefault Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([kind])
+}
+
+/// A record of every quotation, job card or invoice emailed to a customer.
+model DocEmail {
+  id          String       @id @default(cuid())
+  kind        DocEmailKind
+  docId       String
+  docNumber   String
+  customerId  String?
+  to          String // comma-separated
+  cc          String       @default("")
+  subject     String
+  body        String       @db.Text
+  attachedPdf Boolean      @default(true)
+  fromEmail   String
+  sentById    String?
+  sentByName  String       @default("")
+  sentAt      DateTime     @default(now())
+
+  @@index([kind, docId])
+  @@index([customerId])
+}
