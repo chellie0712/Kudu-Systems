@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { money } from "@/lib/format";
 import { lineTotal } from "@/lib/totals";
 import { FONTS, docTitle, type DocData, type DocStyle, type LayoutId } from "@/lib/docLayout";
+import { PrintPin } from "@/components/PrintPin";
 
 type Props = { doc: DocData; style: DocStyle; logo: ReactNode };
 
@@ -291,9 +292,10 @@ function Statement({ doc, style, logo }: Props) {
   const num = "py-1 pl-2 text-right tabular-nums whitespace-nowrap";
   const heads = ["Quantity", "Unit Price", "Disc %", "VAT %", "Excl. Total", "Incl. Total"];
   return (
-    <div className="text-[13px]">
-      {/* The quote itself. When printed it fills at least one page, so the totals sit at the bottom like Sage. */}
-      <div className="flex flex-col gap-6 print:min-h-[268mm]">
+    <div className="text-[13px]" data-pin-root>
+      <PrintPin />
+      {/* The quote itself. When printed, PrintPin sizes the spacer so the amount block sits at the bottom of the last page, like Sage. */}
+      <div className="space-y-6">
         {/* Two halves like the FROM / TO columns below; the logo is centred in its half. */}
         <div className={`flex items-start gap-8 ${logoRow(style, "right")}`}>
           <div className="min-w-0 flex-1">
@@ -398,10 +400,12 @@ function Statement({ doc, style, logo }: Props) {
           </div>
         )}
 
-        <div className="mt-auto space-y-4 break-inside-avoid">
+        <div data-pin-spacer aria-hidden />
+        <div data-pin-block className="space-y-4 break-inside-avoid">
           <div className="grid grid-cols-2 gap-8 border-t border-charcoal-300 pt-4">
             <div className="text-xs leading-relaxed text-charcoal-700">
-              {showBank(doc, style) && doc.bank && (
+              {/* Statement (Sage) layout: banking details from Settings on quotes and invoices alike. */}
+              {doc.bank && (
                 <>
                   <div className="mb-3">Banking details:</div>
                   {doc.bank.accountName && <div>{doc.bank.accountName}</div>}

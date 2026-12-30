@@ -38,6 +38,8 @@ export async function pagePdf(url: string, cookie: string): Promise<Uint8Array> 
       throw new PdfPageError(`The page could not be opened (${res?.status() ?? "no response"}${landed.pathname !== new URL(url).pathname ? `, sent to ${landed.pathname}` : ""}).`);
     }
     await page.evaluate(() => document.fonts.ready);
+    // Same step Print runs on "beforeprint": pins the amount block to the bottom of its page.
+    await page.evaluate(() => (window as Window & { __kuduFitPrint?: () => void }).__kuduFitPrint?.());
     return await page.pdf({ printBackground: true, preferCSSPageSize: true, format: "A4" });
   } finally {
     await browser.close().catch(() => undefined);
