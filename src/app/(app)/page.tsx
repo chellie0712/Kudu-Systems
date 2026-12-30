@@ -6,16 +6,21 @@ import { JobStatusBadge } from "@/components/JobStatusBadge";
 import { OfflineAgent } from "@/components/OfflineAgent";
 import { tenantDb } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { addDays, dayKey, fmtDate, fmtDateTime, money } from "@/lib/format";
+import { addDays, APP_TIMEZONE, dayKey, fmtDate, fmtDateTime, money } from "@/lib/format";
 import { PageHeader, SectionTitle, StatusBadge } from "@/components/ui";
 import { stockOverview } from "@/lib/inventory";
 import { currentBranchId, getBranches } from "@/lib/branch";
 import { OPEN_STATUSES, overdueBefore } from "@/lib/queries";
 import { openJobs as monitorJobs } from "@/lib/monitor";
-import { escalateOverdue, myTaskCounts } from "@/lib/tasks";
+import { escalateOverdue, myTaskCounts, OPEN_TASK } from "@/lib/tasks";
 import { processDue } from "@/lib/workflows/engine";
 import { retryDueLater } from "@/lib/integrations/webhooks";
 import { approvalCount, approvesAnything } from "@/lib/approvalInbox";
+import { byMonth, monthLabel, monthsOf, periodFrom, PRESET_LABELS, PRESETS } from "@/lib/reports";
+import { loadCalendar } from "@/lib/calendar/events";
+import { DAY, dayKeyOf, fromWall, toWall, wallOfKey } from "@/lib/calendar/time";
+import { Funnel, SERIES, StackedBars, type Series } from "@/components/dashboard/Charts";
+import { DaySchedule } from "@/components/dashboard/DaySchedule";
 
 /** My open tasks, red when any are overdue, plus overdue tasks escalated to me. Escalates on load. */
 async function TasksBanner({ db, user }: { db: TenantDb; user: AppUser }) {
@@ -45,10 +50,28 @@ async function TasksBanner({ db, user }: { db: TenantDb; user: AppUser }) {
   );
 }
 
-export default async function Dashboard() {
+type DashParams = { preset?: string; from?: string; to?: string; user?: string; day?: string; actions?: string };
+
+type Action = { key: string; group: "sales" | "money" | "ops"; title: React.ReactNode; detail: string; href: string; cta: string; tone: string };
+
+const ACTION_GROUPS = [
+  { key: "", label: "All actions" },
+  { key: "sales", label: "Sales" },
+  { key: "money", label: "Money" },
+  { key: "ops", label: "Operations" },
+] as const;
+
+const GROUP_ICON: Record<Action["group"], { path: string; cls: string }> = {
+  sales: { path: "M4 7h16M4 12h10M4 17h7", cls: "bg-sky-50 text-sky-700" },
+  money: { path: "M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.5 0-4 1.2-4 3s1.6 2.6 4 3.1 4 1.3 4 3.2-1.6 3.2-4.2 3.2c-2.1 0-3.7-.8-4.6-2.1", cls: "bg-kudu-50 text-kudu-700" },
+  ops: { path: "M9 5h10M9 12h10M9 19h10M4.5 5h.01M4.5 12h.01M4.5 19h.01", cls: "bg-amber-50 text-amber-800" },
+};
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<DashParams> }) {
   const db = await tenantDb();
   const user = await requireUser();
   if (!can(user, "dashboard.money")) return <TechnicianHome user={user} db={db} />;
+  const sp = await searchParams;
   const settings = await getSettings();
   const sym = settings.currencySymbol;
   const now = new Date();
@@ -57,7 +80,30 @@ export default async function Dashboard() {
   const ofBranch = branchId ? { customer: { branchId } } : {};
   const branchName = branchId ? (await getBranches()).find((b) => b.id === branchId)?.name : null;
 
-  const [customerCount, openQuotes, openJobs, unpaid, upcoming, recentQuotes, overdue] = await Promise.all([
+  // Insights filters: period, and (for people who see everyone's work) one staff member.
+  const period = periodFrom(sp, now);
+  const seeAll = can(user, "tasks.viewAll") || can(user, "jobcards.viewAll") || can(user, "calendar.viewAll");
+  const staff = seeAll ? await db.user.findMany({ where: { disabled: false }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }) : [];
+  const person = seeAll ? (staff.find((s) => s.id === sp.user) ?? null) : null;
+  const personName = person ? person.name || person.email || "" : "";
+  const href = (over: Partial<DashParams>, hash = "") => {
+    const q = new URLSearchParams();
+    const merged = { preset: sp.preset, from: sp.from, to: sp.to, user: sp.user, day: sp.day, actions: sp.actions, ...over };
+    for (const [k, v] of Object.entries(merged)) if (v) q.set(k, v);
+    const s = q.toString();
+    return `/${s ? `?${s}` : ""}${hash}`;
+  };
+
+  // The schedule column: one day, today unless ?day= says otherwise.
+  const todayKey = dayKey(now);
+  const dayK = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : todayKey;
+  const dayWall = wallOfKey(dayK);
+  const dayFrom = fromWall(dayWall, APP_TIMEZONE);
+  const dayTo = fromWall(dayWall + DAY, APP_TIMEZONE);
+  const dayTitle = new Date(dayWall).toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+  const myOpen = { assignedToId: user.id, status: { in: OPEN_TASK } };
+  const [customerCount, openQuotes, openJobs, unpaid, upcoming, recentQuotes, overdue, myTasks, dayItems, dayTasks] = await Promise.all([
     db.customer.count({ where: { archived: false, ...(branchId ? { branchId } : {}) } }),
     db.quotation.aggregate({ where: { status: { in: ["DRAFT", "SENT"] }, ...ofBranch }, _count: true, _sum: { total: true } }),
     db.jobCard.count({ where: { status: { in: ["SCHEDULED", "IN_PROGRESS"] }, ...ofBranch } }),
@@ -66,7 +112,7 @@ export default async function Dashboard() {
       where: { end: { gte: now }, start: { lte: addDays(now, 14) }, ...(branchId ? { OR: [{ customerId: null }, { customer: { branchId } }] } : {}) },
       include: { customer: { select: { id: true, name: true } } },
       orderBy: { start: "asc" },
-      take: 10,
+      take: 8,
     }),
     db.quotation.findMany({ where: ofBranch, include: { customer: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 6 }),
     db.invoice.findMany({
@@ -75,30 +121,160 @@ export default async function Dashboard() {
       orderBy: { dueDate: "asc" },
       take: 6,
     }),
+    can(user, "tasks.view") ? db.task.findMany({ where: myOpen, select: { priority: true, dueAt: true, category: true } }) : Promise.resolve([]),
+    loadCalendar(db, user, { from: dayFrom, to: dayTo, branchId }).then((items) => (person ? items.filter((i) => i.assignedToId === person.id || i.calendar === "holidays") : items)),
+    can(user, "tasks.view")
+      ? db.task.count({ where: { status: { in: OPEN_TASK }, dueAt: { gte: dayFrom, lt: dayTo }, assignedToId: person ? person.id : user.id } })
+      : Promise.resolve(0),
   ]);
   const outstanding = unpaid.reduce((s, i) => s + i.total - i.amountPaid, 0);
   const overdueTotal = unpaid.filter((i) => i.dueDate < now).reduce((s, i) => s + i.total - i.amountPaid, 0);
 
-  // Everything waiting for my approval: quotes, invoices, purchase orders, expense claims, leave.
+  // ---- Your tasks (HubSpot-style counts) ----
+  const endOfToday = fromWall(wallOfKey(todayKey) + DAY, APP_TIMEZONE);
+  const taskStats = {
+    high: myTasks.filter((t) => t.priority === "HIGH" || t.priority === "URGENT").length,
+    all: myTasks.length,
+    overdue: myTasks.filter((t) => t.dueAt && t.dueAt < now).length,
+    today: myTasks.filter((t) => t.dueAt && t.dueAt >= now && t.dueAt < endOfToday).length,
+  };
+  const byCategory = new Map<string, number>();
+  for (const t of myTasks) byCategory.set(t.category || "Other", (byCategory.get(t.category || "Other") ?? 0) + 1);
+  const categories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  // ---- Next actions (HubSpot "guided actions"), built from what needs someone now ----
+  if (can(user, "tasks.view")) {
+    await escalateOverdue(db, settings);
+    await processDue(db).catch(() => 0);
+    await retryDueLater(db);
+  }
+  const taskCounts = can(user, "tasks.view") ? await myTaskCounts(db, user) : { escalated: 0 };
   const awaitingApproval = approvesAnything(user) ? await approvalCount(db, user, settings) : 0;
   const queryCounts = can(user, "queries.view")
     ? await Promise.all([
         db.query.count({ where: { status: { in: OPEN_STATUSES }, ...ofBranch } }),
         db.query.count({ where: { status: { in: OPEN_STATUSES }, dueAt: { lt: overdueBefore(now) }, ...ofBranch } }),
-        db.query.count({ where: { status: { in: OPEN_STATUSES }, assignedToId: user.id } }),
       ])
     : null;
-  // Quotes the customer accepted in the portal that nobody has turned into work yet.
-  const acceptedOnline = can(user, "quotations.view")
-    ? await db.quotation.findMany({
-        where: { response: "ACCEPTED", status: "ACCEPTED", respondedAt: { gte: addDays(now, -60) }, jobCards: { none: {} }, invoices: { none: {} }, ...ofBranch },
-        include: { customer: { select: { name: true } } },
-        orderBy: { respondedAt: "asc" },
-        take: 5,
-      })
-    : [];
+  const canQuotes = can(user, "quotations.view");
+  const [acceptedOnline, staleQuotes, unbilledJobs] = await Promise.all([
+    canQuotes
+      ? db.quotation.findMany({
+          where: { response: "ACCEPTED", status: "ACCEPTED", respondedAt: { gte: addDays(now, -60) }, jobCards: { none: {} }, invoices: { none: {} }, ...ofBranch },
+          include: { customer: { select: { name: true } } },
+          orderBy: { respondedAt: "asc" },
+          take: 3,
+        })
+      : Promise.resolve([]),
+    canQuotes
+      ? db.quotation.findMany({
+          where: { status: "SENT", response: "", issueDate: { lt: addDays(now, -7) }, validUntil: { gte: now }, ...ofBranch },
+          include: { customer: { select: { name: true } } },
+          orderBy: { issueDate: "asc" },
+          take: 3,
+        })
+      : Promise.resolve([]),
+    can(user, "invoices.view")
+      ? db.jobCard.findMany({
+          where: { status: "COMPLETED", invoices: { none: {} }, updatedAt: { gte: addDays(now, -60) }, ...ofBranch },
+          include: { customer: { select: { name: true } } },
+          orderBy: { updatedAt: "asc" },
+          take: 3,
+        })
+      : Promise.resolve([]),
+  ]);
   const stuckJobs = can(user, "reports.view") && can(user, "jobcards.viewAll") ? (await monitorJobs(db, settings, branchId, now)).filter((j) => j.stuck).length : 0;
   const lowStock = can(user, "inventory.view") ? (await stockOverview(db)).filter((i) => i.low) : [];
+
+  const actions: Action[] = [];
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+  if (awaitingApproval > 0)
+    actions.push({ key: "approvals", group: "ops", title: <>{awaitingApproval} {plural(awaitingApproval, "item is", "items are")} waiting for <b>your approval</b></>, detail: "Quotes, invoices, purchase orders, claims or leave.", href: "/approvals", cta: "Review", tone: "amber" });
+  if (taskCounts.escalated > 0)
+    actions.push({ key: "escalated", group: "ops", title: <>{taskCounts.escalated} overdue {plural(taskCounts.escalated, "task was", "tasks were")} <b>escalated</b> to you</>, detail: "Someone missed the deadline on these.", href: "/tasks?view=escalated", cta: "Open tasks", tone: "kudu" });
+  for (const q of acceptedOnline)
+    actions.push({ key: `acc-${q.id}`, group: "sales", title: <>Book the job for <b>{q.number}</b>, accepted online by {q.customer.name}</>, detail: `Accepted ${q.respondedAt ? fmtDate(q.respondedAt) : ""} · ${money(q.total, sym)} · no job card or invoice yet.`, href: `/quotations/${q.id}`, cta: "Book job", tone: "emerald" });
+  for (const q of staleQuotes)
+    actions.push({ key: `stale-${q.id}`, group: "sales", title: <>Follow up on <b>{q.number}</b> sent to {q.customer.name}</>, detail: `Sent ${fmtDate(q.issueDate)} with no answer yet · ${money(q.total, sym)} · valid until ${fmtDate(q.validUntil)}.`, href: `/quotations/${q.id}`, cta: "Follow up", tone: "sky" });
+  for (const j of unbilledJobs)
+    actions.push({ key: `bill-${j.id}`, group: "money", title: <>Invoice completed job <b>{j.number}</b> for {j.customer.name}</>, detail: `Completed, but no invoice has been made from it.`, href: `/job-cards/${j.id}`, cta: "Invoice", tone: "kudu" });
+  if (overdue.length > 0)
+    actions.push({ key: "overdue", group: "money", title: <>Chase <b>{money(overdueTotal, sym)}</b> in overdue invoices</>, detail: `Oldest: ${overdue[0].number} for ${overdue[0].customer.name}, due ${fmtDate(overdue[0].dueDate)}.`, href: "/invoices?status=OVERDUE", cta: "Chase payment", tone: "kudu" });
+  if (stuckJobs > 0)
+    actions.push({ key: "stuck", group: "ops", title: <>{stuckJobs} {plural(stuckJobs, "job looks", "jobs look")} <b>stuck</b></>, detail: "They have sat in one status longer than usual.", href: "/monitor#stuck", cta: "See monitor", tone: "kudu" });
+  if (queryCounts && queryCounts[0] > 0)
+    actions.push({ key: "queries", group: "ops", title: <>{queryCounts[0]} open customer {plural(queryCounts[0], "query", "queries")}{queryCounts[1] > 0 && <>, <b>{queryCounts[1]} overdue</b></>}</>, detail: "Customers waiting for an answer.", href: queryCounts[1] > 0 ? "/queries?view=overdue" : "/queries?view=open", cta: "Answer", tone: "sky" });
+  if (lowStock.length > 0)
+    actions.push({ key: "stock", group: "ops", title: <><b>Low stock</b> on {lowStock.length} {plural(lowStock.length, "item", "items")}</>, detail: lowStock.slice(0, 4).map((i) => i.name).join(", ") + (lowStock.length > 4 ? ` and ${lowStock.length - 4} more` : ""), href: "/inventory?show=low", cta: "Reorder", tone: "amber" });
+  const actionGroup = ACTION_GROUPS.some((g) => g.key === sp.actions) ? (sp.actions as Action["group"]) : "";
+  const shownActions = actionGroup ? actions.filter((a) => a.group === actionGroup) : actions;
+
+  // ---- Insights (Pipedrive-style charts) ----
+  const inPeriod = { gte: period.from, lt: period.to };
+  const months = monthsOf(period);
+  const cols = months.map((m) => ({ key: m, label: months.length <= 12 ? monthLabel(m).split(" ")[0] : monthLabel(m), tip: monthLabel(m) }));
+  const canInvoices = can(user, "invoices.view");
+  const jobsAll = can(user, "jobcards.viewAll");
+  const jobOwner = person ? { technicianId: person.id } : jobsAll ? {} : { technicianId: user.id };
+  const taskOwner = person ? { assignedToId: person.id } : can(user, "tasks.viewAll") ? {} : { assignedToId: user.id };
+  const [pQuotes, pInvoices, pJobs, pTasks, pCustomers] = await Promise.all([
+    canQuotes
+      ? db.quotation.findMany({ where: { issueDate: inPeriod, ...ofBranch }, select: { status: true, issueDate: true, _count: { select: { jobCards: true, invoices: true } } } })
+      : Promise.resolve([]),
+    canInvoices
+      ? db.invoice.findMany({ where: { issueDate: inPeriod, status: { notIn: ["DRAFT", "CANCELLED"] }, ...ofBranch }, select: { issueDate: true, total: true, amountPaid: true } })
+      : Promise.resolve([]),
+    db.jobCard.findMany({
+      where: { ...ofBranch, ...jobOwner, status: { not: "CANCELLED" }, OR: [{ scheduledStart: inPeriod }, { scheduledStart: null, createdAt: inPeriod }] },
+      select: { status: true, scheduledStart: true, createdAt: true },
+    }),
+    can(user, "tasks.view")
+      ? db.task.findMany({
+          where: { ...taskOwner, status: { not: "CANCELLED" }, OR: [{ dueAt: inPeriod }, { dueAt: null, createdAt: inPeriod }] },
+          select: { status: true, priority: true },
+        })
+      : Promise.resolve([]),
+    can(user, "customers.view")
+      ? db.customer.findMany({ where: { createdAt: inPeriod, ...(branchId ? { branchId } : {}) }, select: { createdAt: true } })
+      : Promise.resolve([]),
+  ]);
+  const one = () => 1;
+  const quoteSeries: Series[] = [
+    { label: "Draft", colour: SERIES.grey, values: byMonth(pQuotes.filter((q) => q.status === "DRAFT"), (q) => q.issueDate, one) },
+    { label: "Sent", colour: SERIES.blue, values: byMonth(pQuotes.filter((q) => q.status === "SENT"), (q) => q.issueDate, one) },
+    { label: "Accepted", colour: SERIES.green, values: byMonth(pQuotes.filter((q) => q.status === "ACCEPTED"), (q) => q.issueDate, one) },
+    { label: "Declined or expired", colour: SERIES.crimson, values: byMonth(pQuotes.filter((q) => q.status === "DECLINED" || q.status === "EXPIRED"), (q) => q.issueDate, one) },
+  ];
+  const sentQ = pQuotes.filter((q) => q.status !== "DRAFT");
+  const wonQ = pQuotes.filter((q) => q.status === "ACCEPTED");
+  const decided = pQuotes.filter((q) => ["ACCEPTED", "DECLINED", "EXPIRED"].includes(q.status)).length;
+  const winRate = decided ? Math.round((wonQ.length / decided) * 100) : null;
+  const bookedQ = wonQ.filter((q) => q._count.jobCards + q._count.invoices > 0);
+  const paidSeries: Series[] = [
+    { label: "Paid", colour: SERIES.green, values: byMonth(pInvoices, (i) => i.issueDate, (i) => Math.min(i.amountPaid, i.total)) },
+    { label: "Still owing", colour: SERIES.crimson, values: byMonth(pInvoices, (i) => i.issueDate, (i) => Math.max(0, i.total - i.amountPaid)) },
+  ];
+  const invoicedTotal = pInvoices.reduce((s, i) => s + i.total, 0);
+  const jobDate = (j: { scheduledStart: Date | null; createdAt: Date }) => j.scheduledStart ?? j.createdAt;
+  const jobSeries: Series[] = [
+    { label: "Completed", colour: SERIES.green, values: byMonth(pJobs.filter((j) => j.status === "COMPLETED"), jobDate, one) },
+    { label: "Still open", colour: SERIES.blue, values: byMonth(pJobs.filter((j) => j.status !== "COMPLETED"), jobDate, one) },
+  ];
+  const taskCols = [{ key: "done", label: "Done" }, { key: "todo", label: "To do" }];
+  const taskBy = (pr: string[]) => {
+    const m = new Map<string, number>();
+    for (const t of pTasks) if (pr.includes(t.priority)) { const k = t.status === "DONE" ? "done" : "todo"; m.set(k, (m.get(k) ?? 0) + 1); }
+    return m;
+  };
+  const taskSeries: Series[] = [
+    { label: "Low", colour: SERIES.grey, values: taskBy(["LOW"]) },
+    { label: "Normal", colour: SERIES.blue, values: taskBy(["NORMAL"]) },
+    { label: "High or urgent", colour: SERIES.crimson, values: taskBy(["HIGH", "URGENT"]) },
+  ];
+  const tasksDone = pTasks.filter((t) => t.status === "DONE").length;
+  const meta = (...bits: (string | false | null | undefined)[]) => [period.label, ...bits].filter(Boolean).join(" · ");
+  const fmtMoney = (n: number) => money(n, sym).replace(/[.,]\d\d$/, "");
+
   const stats = [
     { label: "Active customers", value: String(customerCount), href: "/customers" },
     { label: "Open quotations", value: `${openQuotes._count} · ${money(openQuotes._sum.total ?? 0, sym)}`, href: "/quotations?status=SENT" },
@@ -118,115 +294,245 @@ export default async function Dashboard() {
           </>
         }
       />
-      {awaitingApproval > 0 && (
-        <Link href="/approvals" className="mb-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900 hover:bg-amber-100">
-          {awaitingApproval} item{awaitingApproval === 1 ? " is" : "s are"} waiting for your approval →
-        </Link>
-      )}
-      <TasksBanner db={db} user={user} />
-      {stuckJobs > 0 && (
-        <Link href="/monitor#stuck" className="mb-4 block rounded-lg border border-kudu-200 bg-kudu-50 p-3 text-sm font-medium text-kudu-800 hover:bg-kudu-100">
-          {stuckJobs} job{stuckJobs === 1 ? " looks" : "s look"} stuck. See the process monitor →
-        </Link>
-      )}
-      {acceptedOnline.length > 0 && (
-        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <span className="font-semibold">Accepted online, not booked yet:</span>{" "}
-          {acceptedOnline.map((q, i) => (
-            <span key={q.id}>
-              {i > 0 && ", "}
-              <Link href={`/quotations/${q.id}`} className="font-medium underline">{q.number} {q.customer.name}</Link>
-            </span>
-          ))}
-        </div>
-      )}
-      {queryCounts && queryCounts[0] > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-charcoal-200 bg-white p-3 text-sm">
-          <Link href="/queries?view=open" className="font-medium hover:text-kudu-600">{queryCounts[0]} open quer{queryCounts[0] === 1 ? "y" : "ies"}</Link>
-          {queryCounts[1] > 0 && <Link href="/queries?view=overdue" className="font-semibold text-kudu-700 hover:underline">{queryCounts[1]} overdue</Link>}
-          {queryCounts[2] > 0 && <Link href="/queries?view=mine" className="text-charcoal-600 hover:text-kudu-600">{queryCounts[2]} assigned to you</Link>}
-        </div>
-      )}
-      {lowStock.length > 0 && (
-        <Link href="/inventory?show=low" className="mb-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900 hover:bg-amber-100">
-          Low stock: {lowStock.slice(0, 5).map((i) => i.name).join(", ")}
-          {lowStock.length > 5 && ` and ${lowStock.length - 5} more`} →
-        </Link>
-      )}
-      <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="card group relative overflow-hidden px-4 py-3.5 transition-shadow hover:shadow-md">
+          <Link key={s.label} href={s.href} className="card group relative overflow-hidden px-4 py-3 transition-shadow hover:shadow-md">
             <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
             <div className="flex items-center justify-between text-xs font-medium text-charcoal-500">
               {s.label}
               <span className="text-charcoal-300 transition-colors group-hover:text-kudu-600" aria-hidden>→</span>
             </div>
-            <div className="mt-1 text-lg leading-tight sm:text-xl font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
-            {s.sub && <div className="mt-1 text-sm font-medium text-kudu-600">{s.sub}</div>}
+            <div className="mt-1 text-lg leading-tight font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
+            {s.sub && <div className="mt-0.5 text-[13px] font-medium text-kudu-600">{s.sub}</div>}
           </Link>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card p-4">
-          <SectionTitle>Next 14 days</SectionTitle>
-          {upcoming.length === 0 ? (
-            <p className="text-sm text-charcoal-500">Nothing scheduled.</p>
-          ) : (
-            <ul className="divide-y divide-charcoal-100 text-sm">
-              {upcoming.map((e) => (
-                <li key={e.id} className="flex justify-between gap-3 py-2">
-                  <div>
-                    <Link href={e.jobCardId ? `/job-cards/${e.jobCardId}` : `/calendar/${e.id}`} className="font-medium hover:text-kudu-600">{e.title}</Link>
-                    {e.customer && <div className="text-xs text-charcoal-500">{e.customer.name}</div>}
-                  </div>
-                  <span className="shrink-0 text-charcoal-500">{e.allDay ? fmtDate(e.start) : fmtDateTime(e.start)}</span>
-                </li>
-              ))}
-            </ul>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          {can(user, "tasks.view") && (
+            <section className="card p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-charcoal-900">Your tasks</h2>
+                <Link href="/tasks/new" className="text-[12px] font-medium text-kudu-600 hover:underline">+ New task</Link>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-x-6">
+                  {[
+                    { label: "High priority", value: taskStats.high, href: "/tasks?view=mine", red: false },
+                    { label: "All open", value: taskStats.all, href: "/tasks?view=mine", red: false },
+                    { label: "Overdue", value: taskStats.overdue, href: "/tasks?view=overdue", red: taskStats.overdue > 0 },
+                    { label: "Due today", value: taskStats.today, href: "/tasks?view=mine", red: false },
+                  ].map((t) => (
+                    <Link key={t.label} href={t.href} className="group text-center sm:text-left">
+                      <div className="text-[10px] font-semibold tracking-wide text-charcoal-500 uppercase">{t.label}</div>
+                      <div className={`text-2xl leading-tight font-semibold tabular-nums underline-offset-4 group-hover:underline ${t.red ? "text-kudu-600" : "text-charcoal-900"}`}>{t.value}</div>
+                    </Link>
+                  ))}
+                </div>
+                <div className="min-w-0 border-charcoal-100 sm:border-l sm:pl-5">
+                  <div className="mb-1 text-[10px] font-semibold tracking-wide text-charcoal-500 uppercase">By type</div>
+                  {categories.length === 0 ? (
+                    <p className="text-[13px] text-charcoal-500">No open tasks. 👍</p>
+                  ) : (
+                    <ul className="text-[13px]">
+                      {categories.map(([c, n]) => (
+                        <li key={c}>
+                          <Link href={`/tasks?view=mine&q=${encodeURIComponent(c === "Other" ? "" : c)}`} className="flex items-center justify-between gap-2 rounded px-1 py-1 hover:bg-charcoal-50 hover:text-kudu-700">
+                            <span className="truncate">{c}</span>
+                            <span className="rounded-full bg-charcoal-100 px-1.5 text-[11px] font-semibold tabular-nums text-charcoal-700">{n}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </section>
           )}
+
+          <section className="card p-0">
+            <div className="px-4 pt-4 pb-2">
+              <h2 className="text-sm font-semibold text-charcoal-900">Next actions</h2>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {ACTION_GROUPS.map((g) => {
+                  const n = g.key ? actions.filter((a) => a.group === g.key).length : actions.length;
+                  const on = actionGroup === g.key;
+                  return (
+                    <Link
+                      key={g.key || "all"}
+                      href={href({ actions: g.key || undefined }, "#actions")}
+                      scroll={false}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium ring-1 ring-inset ${on ? "bg-charcoal-800 text-white ring-charcoal-800" : "bg-white text-charcoal-600 ring-charcoal-200 hover:text-kudu-700"}`}
+                    >
+                      {g.label}
+                      <span className={`tabular-nums ${on ? "text-charcoal-200" : "text-charcoal-400"}`}>{n}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            <ul id="actions" className="divide-y divide-charcoal-100 border-t border-charcoal-100">
+              {shownActions.length === 0 ? (
+                <li className="px-4 py-6 text-center text-[13px] text-charcoal-500">Nothing needs you right now. 👍</li>
+              ) : (
+                shownActions.map((a) => (
+                  <li key={a.key} className="flex items-start gap-3 px-4 py-2.5">
+                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${GROUP_ICON[a.group].cls}`} aria-hidden>
+                      <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d={GROUP_ICON[a.group].path} /></svg>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] text-charcoal-800 [&_b]:font-semibold">{a.title}</div>
+                      <div className="truncate text-[12px] text-charcoal-500">{a.detail}</div>
+                    </div>
+                    <Link href={a.href} className="btn-outline shrink-0 px-2.5 py-1 text-[12px]">{a.cta}</Link>
+                  </li>
+                ))
+              )}
+            </ul>
+          </section>
+          <div className="grid min-w-0 gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+            <div className="card p-4">
+              <SectionTitle>Overdue invoices</SectionTitle>
+              {overdue.length === 0 ? (
+                <p className="text-[13px] text-charcoal-500">None. 👍</p>
+              ) : (
+                <ul className="divide-y divide-charcoal-100 text-[13px]">
+                  {overdue.map((i) => (
+                    <li key={i.id} className="flex justify-between gap-3 py-1.5">
+                      <div className="min-w-0">
+                        <Link href={`/invoices/${i.id}`} className="font-medium text-kudu-600 hover:underline">{i.number}</Link>
+                        <span className="ml-2 text-charcoal-500">{i.customer.name}</span>
+                        <div className="text-xs text-charcoal-500">Due {fmtDate(i.dueDate)}</div>
+                      </div>
+                      <span className="font-semibold tabular-nums">{money(i.total - i.amountPaid, sym)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="card p-4">
+              <SectionTitle>Recent quotations</SectionTitle>
+              {recentQuotes.length === 0 ? (
+                <p className="text-[13px] text-charcoal-500">No quotations yet.</p>
+              ) : (
+                <ul className="divide-y divide-charcoal-100 text-[13px]">
+                  {recentQuotes.map((q) => (
+                    <li key={q.id} className="flex items-center justify-between gap-3 py-1.5">
+                      <div className="min-w-0 truncate">
+                        <Link href={`/quotations/${q.id}`} className="font-medium text-kudu-600 hover:underline">{q.number}</Link>
+                        <span className="ml-2">{q.customer.name}</span>
+                        {q.title && <span className="ml-2 text-charcoal-500">· {q.title}</span>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        <StatusBadge status={q.status} />
+                        <span className="tabular-nums">{money(q.total, sym)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         </div>
-        <div className="card p-4">
-          <SectionTitle>Overdue invoices</SectionTitle>
-          {overdue.length === 0 ? (
-            <p className="text-sm text-charcoal-500">None. 👍</p>
-          ) : (
-            <ul className="divide-y divide-charcoal-100 text-sm">
-              {overdue.map((i) => (
-                <li key={i.id} className="flex justify-between gap-3 py-2">
-                  <div>
-                    <Link href={`/invoices/${i.id}`} className="font-medium text-kudu-600 hover:underline">{i.number}</Link>
-                    <span className="ml-2 text-charcoal-500">{i.customer.name}</span>
-                    <div className="text-xs text-charcoal-500">Due {fmtDate(i.dueDate)}</div>
-                  </div>
-                  <span className="font-semibold tabular-nums">{money(i.total - i.amountPaid, sym)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="card p-4 lg:col-span-2">
-          <SectionTitle>Recent quotations</SectionTitle>
-          {recentQuotes.length === 0 ? (
-            <p className="text-sm text-charcoal-500">No quotations yet.</p>
-          ) : (
-            <ul className="divide-y divide-charcoal-100 text-sm">
-              {recentQuotes.map((q) => (
-                <li key={q.id} className="flex items-center justify-between gap-3 py-2">
-                  <div>
-                    <Link href={`/quotations/${q.id}`} className="font-medium text-kudu-600 hover:underline">{q.number}</Link>
-                    <span className="ml-2">{q.customer.name}</span>
-                    {q.title && <span className="ml-2 text-charcoal-500">· {q.title}</span>}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <StatusBadge status={q.status} />
-                    <span className="tabular-nums">{money(q.total, sym)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <DaySchedule
+            title={`${dayK === todayKey ? "Today · " : ""}${dayTitle}${personName ? ` · ${personName}` : ""}`}
+            items={dayItems}
+            dayStartWall={dayWall}
+            nowWall={toWall(now, APP_TIMEZONE)}
+            prevHref={href({ day: dayKeyOf(dayWall - DAY) })}
+            nextHref={href({ day: dayKeyOf(dayWall + DAY) })}
+            todayHref={href({ day: undefined })}
+            isToday={dayK === todayKey}
+            tasksDue={dayTasks}
+            tasksHref={person ? "/tasks?view=team" : "/tasks?view=mine"}
+          />
+          <div className="card p-4">
+            <SectionTitle>Coming up</SectionTitle>
+            {upcoming.length === 0 ? (
+              <p className="text-[13px] text-charcoal-500">Nothing in the next 14 days.</p>
+            ) : (
+              <ul className="divide-y divide-charcoal-100 text-[13px]">
+                {upcoming.map((e) => (
+                  <li key={e.id} className="flex justify-between gap-3 py-1.5">
+                    <div className="min-w-0">
+                      <Link href={e.jobCardId ? `/job-cards/${e.jobCardId}` : `/calendar/${e.id}`} className="block truncate font-medium hover:text-kudu-600">{e.title}</Link>
+                      {e.customer && <div className="truncate text-xs text-charcoal-500">{e.customer.name}</div>}
+                    </div>
+                    <span className="shrink-0 text-[12px] text-charcoal-500">{e.allDay ? fmtDate(e.start) : fmtDateTime(e.start)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/calendar" className="mt-2 inline-block text-[12px] font-medium text-kudu-600 hover:underline">Open calendar →</Link>
+          </div>
         </div>
       </div>
+
+      <section id="insights" className="mt-6">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-sm font-semibold text-charcoal-900">Insights</h2>
+          <div className="flex flex-wrap gap-1">
+            {PRESETS.map((k) => (
+              <Link
+                key={k}
+                href={href({ preset: k, from: undefined, to: undefined }, "#insights")}
+                scroll={false}
+                className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${period.label === PRESET_LABELS[k] ? "bg-charcoal-800 text-white" : "bg-white text-charcoal-600 ring-1 ring-charcoal-200 hover:text-kudu-600"}`}
+              >
+                {PRESET_LABELS[k]}
+              </Link>
+            ))}
+          </div>
+          {seeAll && (
+            <form action="/" className="flex items-center gap-1">
+              {sp.preset && <input type="hidden" name="preset" value={sp.preset} />}
+              {sp.from && <input type="hidden" name="from" value={sp.from} />}
+              {sp.to && <input type="hidden" name="to" value={sp.to} />}
+              {sp.day && <input type="hidden" name="day" value={sp.day} />}
+              <select name="user" defaultValue={person?.id ?? ""} className="input w-44 py-1 text-[12px]" aria-label="Staff member">
+                <option value="">Everyone</option>
+                {staff.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name || s.email}</option>
+                ))}
+              </select>
+              <button className="btn-dark py-1 text-[12px]">Show</button>
+            </form>
+          )}
+        </div>
+        {person && <p className="-mt-1 mb-3 text-[12px] text-charcoal-500">Showing {personName}&apos;s jobs, tasks and schedule. Quotes, invoices and customers have no owner, so they show the whole {branchName ? "branch" : "company"}.</p>}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {canQuotes && (
+            <StackedBars title="Quotation progress" meta={meta("By issue date")} cols={cols} series={quoteSeries} headline={`${pQuotes.length} quotes`} />
+          )}
+          {canQuotes && (
+            <Funnel
+              title="Quotation conversion"
+              meta={meta("Created → booked")}
+              headline={winRate === null ? undefined : `Win rate ${winRate}%`}
+              steps={[
+                { label: "Created", value: pQuotes.length, href: "/quotations" },
+                { label: "Sent to customer", value: sentQ.length, href: "/quotations?status=SENT" },
+                { label: "Accepted", value: wonQ.length, href: "/quotations?status=ACCEPTED" },
+                { label: "Job card or invoice made", value: bookedQ.length },
+              ]}
+            />
+          )}
+          {canInvoices && (
+            <StackedBars title="Invoiced revenue" meta={meta("Incl. VAT")} cols={cols} series={paidSeries} format={fmtMoney} headline={fmtMoney(invoicedTotal)} />
+          )}
+          <StackedBars title="Job cards" meta={meta(personName || (jobsAll ? "" : "Yours"), "By booked date")} cols={cols} series={jobSeries} headline={`${pJobs.length} jobs`} />
+          {can(user, "tasks.view") && (
+            <StackedBars title="Tasks done" meta={meta(personName || (can(user, "tasks.viewAll") ? "Everyone" : "Yours"), "By due date")} cols={taskCols} series={taskSeries} headline={pTasks.length ? `${Math.round((tasksDone / pTasks.length) * 100)}% done` : undefined} />
+          )}
+          {can(user, "customers.view") && (
+            <StackedBars title="New customers" meta={meta()} cols={cols} series={[{ label: "New customers", colour: "#9b1530", values: byMonth(pCustomers, (c) => c.createdAt, one) }]} headline={String(pCustomers.length)} />
+          )}
+        </div>
+      </section>
+
     </div>
   );
 }
