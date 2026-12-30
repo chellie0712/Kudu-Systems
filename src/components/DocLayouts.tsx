@@ -254,132 +254,190 @@ function Classic({ doc, style, logo }: Props) {
   );
 }
 
-// ---------- 2. Statement (details left, logo right, FROM / TO, banking + totals footer) ----------
+// ---------- 2. Statement (modelled on the Sage quote/invoice: details left, logo right, FROM / TO,
+// full-width italic comments under each line, banking + totals at the bottom of the document) ----------
+
+/** One printed line per row, so a long comment can run over to the next page instead of
+ *  pushing the whole item (and leaving a blank page behind it). */
+function commentRows(i: DocData["items"][number]): string[] {
+  const [, ...rest] = i.description.split("\n");
+  const lines = [...rest];
+  if (i.notes?.trim()) lines.push(...i.notes.split("\n"));
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  while (lines.length && !lines[0].trim()) lines.shift();
+  return lines;
+}
+
+const pct = (v: number) => `${(Math.round(v * 100) / 100).toFixed(2)}%`;
 
 function Statement({ doc, style, logo }: Props) {
   const c = doc.company;
   const cu = doc.customer;
-  const cols = columns(doc, style);
-  const head = "text-[11px] font-bold uppercase text-charcoal-500";
+  const s = doc.symbol;
+  const vatRate = doc.totals.vatRate;
+  const label = "text-[11px] font-bold uppercase text-charcoal-800";
+  const value = "text-xs text-charcoal-600";
+  const [dateRow, ...otherMeta] = doc.meta;
   const meta: [string, string][] = [
     ["Number", doc.number],
-    ...doc.meta,
     ...(c.regNumber ? ([["Comp reg", c.regNumber]] as [string, string][]) : []),
+    ...(dateRow ? [dateRow] : []),
+    ...otherMeta,
     ...(c.phone ? ([["Contact num", c.phone]] as [string, string][]) : []),
     ...(c.email ? ([["Email", c.email]] as [string, string][]) : []),
   ];
+  const lineDiscounts = doc.items.reduce((sum, i) => sum + Math.round(i.quantity * i.unitPrice) - lineTotal(i), 0);
+  const exclusive = doc.totals.subtotal - doc.totals.discount;
+  const num = "py-1 pl-2 text-right tabular-nums whitespace-nowrap";
+  const heads = ["Quantity", "Unit Price", "Disc %", "VAT %", "Excl. Total", "Incl. Total"];
   return (
-    <div className="space-y-6 text-[13px]">
-      <div className={`flex items-start justify-between gap-6 ${logoRow(style, "right")}`}>
-        <div className="min-w-0">
-          <div className="text-3xl font-extrabold uppercase text-charcoal-900">{docTitle(doc, style)}</div>
-          <table className="mt-2 text-xs text-charcoal-600">
-            <tbody>
-              {meta.map(([k, v], n) => (
-                <tr key={k}>
-                  <td className="pr-6 uppercase">{k}:</td>
-                  <td className={`text-right ${n === 0 || k === "Date" ? "font-bold text-charcoal-800" : ""}`}>{v}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Logo style={style} logo={logo} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-8">
-        <div>
-          <div className="text-xs font-bold uppercase text-charcoal-400">From</div>
-          <div className="text-lg font-extrabold uppercase text-charcoal-900">{c.name}</div>
-          {c.branchName && <div className="text-xs font-semibold">{c.branchName} branch</div>}
-          <div className={head}>VAT no: <span className="font-normal normal-case text-charcoal-700">{c.vatNumber}</span></div>
-          {style.contactPerson && (
-            <>
-              <div className={head}>Contact person:</div>
-              <div className="uppercase text-charcoal-700">{style.contactPerson}</div>
-            </>
-          )}
-          {c.address && (
-            <>
-              <div className={`${head} mt-1`}>Address:</div>
-              <Lines text={c.address} className="text-charcoal-700" />
-            </>
-          )}
-        </div>
-        <div>
-          <div className="text-xs font-bold uppercase text-charcoal-400">To</div>
-          <div className="text-lg font-extrabold uppercase text-charcoal-900">{cu.name}</div>
-          <div className={head}>Customer VAT no: <span className="font-normal normal-case text-charcoal-700">{cu.vatNumber}</span></div>
-          <div className="grid grid-cols-2 gap-x-4 text-charcoal-700">
-            <div className="uppercase">{cu.contactPerson}</div>
-            <div>{cu.phone}</div>
-            <div className="col-span-2 break-all uppercase">{cu.email}</div>
+    <div className="text-[13px]">
+      {/* The quote itself. When printed it fills at least one page, so the totals sit at the bottom like Sage. */}
+      <div className="flex flex-col gap-6 print:min-h-[268mm]">
+        <div className={`flex items-start justify-between gap-6 ${logoRow(style, "right")}`}>
+          <div className="min-w-0">
+            <div className="text-3xl font-extrabold uppercase text-charcoal-900">{docTitle(doc, style)}</div>
+            <table className="mt-2 text-xs text-charcoal-600">
+              <tbody>
+                {meta.map(([k, v], n) => (
+                  <tr key={k}>
+                    <td className="pr-6 uppercase">{k}:</td>
+                    <td className={`text-right ${n === 0 || k === "Date" ? "font-bold text-charcoal-800" : ""}`}>{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="mt-1 grid grid-cols-2 gap-x-4">
-            <div>
-              <div className={head}>Billing address:</div>
-              <Lines text={cu.billingAddress} className="text-charcoal-700" />
-            </div>
-            {cu.siteAddress && (
-              <div>
-                <div className={head}>Physical address:</div>
-                <Lines text={cu.siteAddress} className="text-charcoal-700" />
-              </div>
+          <Logo style={style} logo={logo} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-8">
+          <div className="space-y-0.5">
+            <div className="text-xs uppercase text-charcoal-400">From</div>
+            <div className="text-lg font-extrabold uppercase text-charcoal-900">{c.name}</div>
+            {c.branchName && <div className="text-xs font-semibold">{c.branchName} branch</div>}
+            <div className={label}>VAT no: <span className="font-normal normal-case text-charcoal-600">{c.vatNumber}</span></div>
+            {style.contactPerson && (
+              <>
+                <div className={label}>Contact person:</div>
+                <div className={`uppercase ${value}`}>{style.contactPerson}</div>
+              </>
+            )}
+            {c.address && (
+              <>
+                <div className={label}>Postal address:</div>
+                <Lines text={c.address} className={`text-xs leading-snug ${value}`} />
+              </>
             )}
           </div>
-        </div>
-      </div>
-
-      {doc.heading && <div className="font-semibold">{doc.heading}</div>}
-      <table className="w-full">
-        <thead>
-          <tr className="border-y-2 border-charcoal-200 text-xs italic text-charcoal-400">
-            <th className="py-1.5 text-left font-normal">Description</th>
-            {cols.map((col) => <th key={col.head} className="py-1.5 pl-3 text-right font-normal">{col.head}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {doc.items.map((i) => (
-            <tr key={i.id} className="border-b border-charcoal-100 align-top">
-              <td className="py-2.5 italic"><Description text={i.description} notes={i.notes} style={style} /></td>
-              {cols.map((col) => (
-                <td key={col.head} className={`py-2.5 pl-3 text-right tabular-nums whitespace-nowrap ${col.strong ? "font-bold" : ""}`}>{col.cell(i)}</td>
-              ))}
-            </tr>
-          ))}
-          {doc.items.length === 0 && <Empty span={cols.length + 1} />}
-        </tbody>
-      </table>
-
-      <NotesTerms doc={doc} labelClass="text-xs font-bold uppercase text-charcoal-500" />
-
-      <div className="grid grid-cols-2 gap-8 border-t-2 border-charcoal-200 pt-4 break-inside-avoid">
-        <div className="text-xs leading-relaxed text-charcoal-700">
-          {showBank(doc, style) && (
-            <>
-              <div className="mb-2">Banking details:</div>
-              <BankLines doc={doc} />
-            </>
-          )}
-        </div>
-        <div>
-          <table className="ml-auto w-full max-w-64 text-xs">
-            <tbody>
-              {doc.totals.discount > 0 && <tr><td>Total discount:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.discount, doc.symbol)}</td></tr>}
-              <tr><td>Total exclusive:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.subtotal - doc.totals.discount, doc.symbol)}</td></tr>
-              <tr><td>Total VAT:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.vatAmount, doc.symbol)}</td></tr>
-              <tr><td className="pt-3">Grand total:</td><td className="pt-3 text-right font-bold tabular-nums">{money(doc.totals.total, doc.symbol)}</td></tr>
-              {doc.totals.paid > 0 && <tr><td>Paid:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.paid, doc.symbol)}</td></tr>}
-            </tbody>
-          </table>
-          <div className="mt-4 text-right">
-            <div className="text-xs font-bold uppercase text-charcoal-400">{doc.kind === "invoice" ? "Balance due" : "Total due"}</div>
-            <div className="text-2xl font-extrabold tabular-nums text-[var(--acc)]">{money(balance(doc), doc.symbol)}</div>
+          <div className="space-y-0.5">
+            <div className="text-xs uppercase text-charcoal-400">To</div>
+            <div className="text-lg font-extrabold uppercase text-charcoal-900">{cu.name}</div>
+            <div className={label}>Customer VAT no: <span className="font-normal normal-case text-charcoal-600">{cu.vatNumber}</span></div>
+            <div className={`grid grid-cols-2 gap-x-4 ${value}`}>
+              <div className="uppercase">{cu.contactPerson}</div>
+              <div>{cu.phone}</div>
+              <div className="col-span-2 break-all uppercase">{cu.email}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-4">
+              <div>
+                <div className={label}>Billing address:</div>
+                <Lines text={cu.billingAddress} className={`text-xs leading-snug ${value}`} />
+              </div>
+              {cu.siteAddress && (
+                <div>
+                  <div className={label}>Physical address:</div>
+                  <Lines text={cu.siteAddress} className={`text-xs leading-snug ${value}`} />
+                </div>
+              )}
+            </div>
           </div>
         </div>
+
+        <table className="w-full">
+          <thead>
+            <tr className="border-y border-charcoal-300 text-xs italic text-charcoal-400">
+              <th className="py-1.5 text-left font-normal">Description</th>
+              {heads.map((h) => <th key={h} className="py-1.5 pl-2 text-right font-normal">{h}</th>)}
+            </tr>
+          </thead>
+          {doc.items.map((i) => {
+            const rows = commentRows(i);
+            return (
+              <tbody key={i.id} className="border-b border-charcoal-200">
+                <tr className="align-top">
+                  <td className="pt-3 pb-1 font-bold italic text-charcoal-900">{i.description.split("\n")[0]}</td>
+                  <td className={`${num} pt-3 font-bold`}>{qty(i, style)}</td>
+                  <td className={`${num} pt-3`}>{money(i.unitPrice, s)}</td>
+                  <td className={`${num} pt-3`}>{pct(i.discountPct ?? 0)}</td>
+                  <td className={`${num} pt-3`}>{pct(vatRate)}</td>
+                  <td className={`${num} pt-3`}>{money(lineTotal(i), s)}</td>
+                  <td className={`${num} pt-3 font-bold`}>{money(incl(i, vatRate), s)}</td>
+                </tr>
+                {rows.map((line, n) => (
+                  <tr key={n}>
+                    <td colSpan={7} className={`pl-3 text-xs leading-snug italic text-charcoal-700 ${n === rows.length - 1 ? "pb-3" : ""}`}>
+                      {line.trim() ? line : <span className="block h-2" />}
+                    </td>
+                  </tr>
+                ))}
+                {rows.length === 0 && <tr><td colSpan={7} className="pb-2" /></tr>}
+              </tbody>
+            );
+          })}
+          {doc.items.length === 0 && <tbody><Empty span={7} /></tbody>}
+        </table>
+
+        {doc.notes && (
+          <div className="break-inside-avoid">
+            <div className="text-xs font-bold uppercase text-charcoal-500">Notes</div>
+            <p className="whitespace-pre-line text-xs italic text-charcoal-700">{doc.notes}</p>
+          </div>
+        )}
+
+        <div className="mt-auto space-y-4 break-inside-avoid">
+          <div className="grid grid-cols-2 gap-8 border-t border-charcoal-300 pt-4">
+            <div className="text-xs leading-relaxed text-charcoal-700">
+              {showBank(doc, style) && doc.bank && (
+                <>
+                  <div className="mb-3">Banking details:</div>
+                  {doc.bank.accountName && <div>{doc.bank.accountName}</div>}
+                  {doc.bank.name && <div>{doc.bank.name}</div>}
+                  {doc.bank.accountNumber && <div>Acc Num: {doc.bank.accountNumber}</div>}
+                  {doc.bank.branchCode && <div>Branch Code: {doc.bank.branchCode}</div>}
+                  <div>Payment Ref: {doc.number}</div>
+                </>
+              )}
+            </div>
+            <div>
+              <table className="ml-auto w-full max-w-64 text-xs text-charcoal-700">
+                <tbody>
+                  <tr><td>Total Discount:</td><td className="text-right font-bold tabular-nums">{money(lineDiscounts + doc.totals.discount, s)}</td></tr>
+                  <tr><td>Total Exclusive:</td><td className="text-right font-bold tabular-nums">{money(exclusive, s)}</td></tr>
+                  <tr><td>Total VAT:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.vatAmount, s)}</td></tr>
+                  <tr><td>Sub Total:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.total, s)}</td></tr>
+                  <tr><td className="pt-6">Grand Total:</td><td className="pt-6 text-right font-bold tabular-nums">{money(doc.totals.total, s)}</td></tr>
+                  {doc.totals.paid > 0 && <tr><td>Paid:</td><td className="text-right font-bold tabular-nums">{money(doc.totals.paid, s)}</td></tr>}
+                </tbody>
+              </table>
+              <div className="mt-4 text-right">
+                <div className="text-xs font-bold uppercase text-charcoal-400">Balance due</div>
+                <div className="text-2xl font-extrabold tabular-nums text-charcoal-900">{money(balance(doc), s)}</div>
+              </div>
+            </div>
+          </div>
+          <Signature doc={doc} style={style} />
+          <Footer style={style} />
+        </div>
       </div>
-      <Signature doc={doc} style={style} />
-      <Footer style={style} />
+
+      {/* Terms & conditions follow the quote, starting on their own page when printed. */}
+      {doc.terms && (
+        <div className="mt-8 print:mt-0 print:break-before-page">
+          <div className="text-xs font-bold uppercase text-charcoal-500">Terms &amp; conditions</div>
+          <p className="whitespace-pre-line text-xs text-charcoal-600">{doc.terms}</p>
+        </div>
+      )}
     </div>
   );
 }

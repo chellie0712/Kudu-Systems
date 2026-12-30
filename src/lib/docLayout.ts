@@ -12,7 +12,7 @@ export const LAYOUTS = [
   {
     id: "statement",
     name: "Statement",
-    description: "Document details top left, logo top right, FROM and TO columns, grey item lines, banking details and totals side by side, large balance due.",
+    description: "Laid out like a Sage quote: document details top left, logo top right, FROM and TO columns, comments in italics under each line, banking details and totals at the bottom, terms on the next page.",
   },
   {
     id: "modern",
