@@ -637,6 +637,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               )}
             </div>
 
+            <div id="doc-email" className="card flex flex-wrap items-center justify-between gap-3 p-5">
+              <div>
+                <SectionTitle>Email to customers</SectionTitle>
+                <p className="text-sm text-charcoal-500">
+                  The company email address quotations, job cards and invoices are sent from (Google, Microsoft 365 or any provider), and the standard email for each.
+                </p>
+              </div>
+              <Link href="/settings/email" className="btn-outline">Email to customers</Link>
+            </div>
+
             <div id="api" className="card flex flex-wrap items-center justify-between gap-3 p-5">
               <div>
                 <SectionTitle>API &amp; webhooks</SectionTitle>

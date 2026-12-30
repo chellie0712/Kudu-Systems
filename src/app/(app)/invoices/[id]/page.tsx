@@ -13,6 +13,7 @@ import { Field, Flash, PageHeader, SectionTitle, StatusBadge } from "@/component
 import { InvoiceSheet } from "@/components/DocSheets";
 import { ConfirmButton, PrintButton } from "@/components/ConfirmButton";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
+import { DocEmailHistory, EmailDocButton } from "@/components/DocEmailHistory";
 import { invoiceDisplayStatus } from "@/components/DocTables";
 import { shortName } from "@/lib/accounting";
 import { linkKey } from "@/lib/accounting/store";
@@ -75,6 +76,7 @@ export default async function InvoicePage({
             <Link href={`/invoices/${inv.id}/edit`} className="btn-primary">Edit</Link>
             <PrintButton />
             <DownloadPdfButton path={`/invoices/${inv.id}`} name={inv.number} />
+            {can(user, "invoices.edit") && inv.status !== "CANCELLED" && (inv.status !== "DRAFT" || maySend(approval)) && <EmailDocButton kind="INVOICE" id={inv.id} />}
             {can(user, "ai.use") && <AskCopilot ask={`Draft a polite payment reminder for invoice ${inv.number}.`} />}
           </>
         }
@@ -145,6 +147,7 @@ export default async function InvoicePage({
         <InvoiceSheet inv={inv} settings={settings} />
 
         <aside className="no-print space-y-6">
+          <DocEmailHistory db={db} kind="INVOICE" docId={inv.id} />
           <LinkedTasks db={db} user={user} link={{ invoiceId: inv.id }} returnTo={`/invoices/${inv.id}`} />
           <LinkedDocuments db={db} user={user} link={{ invoiceId: inv.id }} subject="invoice" subjectId={inv.id} returnTo={`/invoices/${inv.id}`} />
           <div className="card p-4">

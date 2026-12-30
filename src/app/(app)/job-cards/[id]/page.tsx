@@ -16,6 +16,7 @@ import { StockSection } from "@/components/StockSection";
 import { CUSTOM_PREFIX } from "@/lib/jobStatus";
 import { ConfirmButton, PrintButton } from "@/components/ConfirmButton";
 import { DownloadPdfButton } from "@/components/DownloadPdfButton";
+import { DocEmailHistory, EmailDocButton } from "@/components/DocEmailHistory";
 import { isOpen } from "@/lib/queries";
 import { JobCardSheet } from "@/components/JobCardSheet";
 import { JobAssetsSection } from "@/components/Assets";
@@ -113,6 +114,7 @@ export default async function JobCardPage({
             )}
             <PrintButton />
             <DownloadPdfButton path={`/job-cards/${j.id}`} name={j.number} />
+            {may("jobcards.viewAll") && <EmailDocButton kind="JOB_CARD" id={j.id} />}
           </>
         }
       />
@@ -172,6 +174,7 @@ export default async function JobCardPage({
         hasDraftInvoice={j.invoices.some((i) => i.status === "DRAFT")}
       />
 
+      {may("jobcards.viewAll") && <DocEmailHistory db={db} kind="JOB_CARD" docId={j.id} className="mx-auto mt-6 max-w-3xl" />}
       <LinkedTasks db={db} user={user} link={{ jobCardId: j.id }} returnTo={`/job-cards/${j.id}`} className="mx-auto mt-6 max-w-3xl" />
       <LinkedForms db={db} user={user} link={{ jobCardId: j.id }} className="mx-auto mt-6 max-w-3xl" />
       <LinkedDocuments db={db} user={user} link={{ jobCardId: j.id }} subject="job" subjectId={j.id} returnTo={`/job-cards/${j.id}`} className="mx-auto mt-6 max-w-3xl" />

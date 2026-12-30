@@ -104,7 +104,7 @@ function blocks(body: string): Block[] {
   return out;
 }
 
-function bodyHtml(body: string): string {
+export function bodyHtml(body: string): string {
   const p = `margin:0 0 16px;font-size:15px;line-height:1.6;color:${CHARCOAL}`;
   return blocks(body)
     .map((b) => {
@@ -117,7 +117,7 @@ function bodyHtml(body: string): string {
     .join("\n");
 }
 
-function bodyText(body: string): string {
+export function bodyText(body: string): string {
   return body
     .replace(/\r\n?/g, "\n")
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1 ($2)")

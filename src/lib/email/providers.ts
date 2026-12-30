@@ -28,6 +28,9 @@ export const PROVIDER_GAP_MS: Record<MailProvider, number> = {
   SMTP: 1000,
 };
 
+/** What sending needs from a mailbox: a user's MailAccount, or the company's CompanyMailbox. */
+export type SendAccount = Pick<MailAccount, "id" | "provider" | "email" | "secret" | "smtpHost" | "smtpPort" | "smtpSecure" | "smtpUser">;
+
 export type MailErrorKind = "auth" | "limit" | "temporary" | "recipient" | "other";
 
 export class MailError extends Error {
@@ -61,6 +64,8 @@ export function mailboxCallbackUrl(req: Request, provider: "google" | "microsoft
 }
 
 export const MAILBOX_STATE_COOKIE = "kudu_mailbox_state";
+/** Set when the mailbox being connected is the company's sending address (Settings → Email to customers). */
+export const MAILBOX_FOR_COOKIE = "kudu_mailbox_for";
 
 // ---------- Access tokens ----------
 
@@ -69,7 +74,7 @@ const tokenCache = (g.mailTokens ??= new Map());
 
 type TokenResponse = { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string };
 
-async function refreshAccessToken(account: MailAccount, onRotate: (refreshToken: string) => Promise<void>): Promise<string> {
+async function refreshAccessToken(account: SendAccount, onRotate: (refreshToken: string) => Promise<void>): Promise<string> {
   const cached = tokenCache.get(account.id);
   if (cached && cached.expires > Date.now() + 60_000) return cached.token;
   const refresh = decryptSecret(account.secret);
@@ -94,7 +99,7 @@ async function refreshAccessToken(account: MailAccount, onRotate: (refreshToken:
     if (/invalid_client|unauthorized_client/.test(body.error ?? "")) {
       throw new MailError(`The server's ${isGoogle ? "Google" : "Microsoft"} app settings are wrong (${why}). Ask your administrator to check them.`, "auth");
     }
-    throw new MailError(`Your mailbox connection has expired or was removed (${why}). Connect your mailbox again on My profile.`, "auth");
+    throw new MailError(`Your mailbox connection has expired or was removed (${why}). Connect the mailbox again (My profile for your own, Settings → Email to customers for the company address).`, "auth");
   }
   // Microsoft hands out a new refresh token each time; keep the newest one.
   if (body.refresh_token && body.refresh_token !== refresh) await onRotate(body.refresh_token);
@@ -108,7 +113,7 @@ export function forgetToken(accountId: string) {
 
 // ---------- Sending ----------
 
-async function sendGoogle(account: MailAccount, raw: string, onRotate: (t: string) => Promise<void>) {
+async function sendGoogle(account: SendAccount, raw: string, onRotate: (t: string) => Promise<void>) {
   const token = await refreshAccessToken(account, onRotate);
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",
@@ -132,7 +137,7 @@ async function sendGoogle(account: MailAccount, raw: string, onRotate: (t: strin
   throw new MailError(`Gmail error: ${msg}`, "other");
 }
 
-async function sendMicrosoft(account: MailAccount, raw: string, onRotate: (t: string) => Promise<void>) {
+async function sendMicrosoft(account: SendAccount, raw: string, onRotate: (t: string) => Promise<void>) {
   const token = await refreshAccessToken(account, onRotate);
   // Graph accepts the whole MIME message, base64-encoded, so our own headers go out as-is.
   const res = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
@@ -188,7 +193,7 @@ export function smtpError(e: unknown): MailError {
   return new MailError(`Mail server error: ${detail}`, "other");
 }
 
-async function sendSmtp(account: MailAccount, raw: string, to: string) {
+async function sendSmtp(account: SendAccount, raw: string, to: string | string[]) {
   const transport = smtpTransport({
     host: account.smtpHost,
     port: account.smtpPort,
@@ -197,7 +202,7 @@ async function sendSmtp(account: MailAccount, raw: string, to: string) {
     password: decryptSecret(account.secret),
   });
   try {
-    await transport.sendMail({ envelope: { from: account.email, to }, raw });
+    await transport.sendMail({ envelope: { from: account.email, to: Array.isArray(to) ? to : [to] }, raw });
   } catch (e) {
     throw smtpError(e);
   } finally {
@@ -206,7 +211,7 @@ async function sendSmtp(account: MailAccount, raw: string, to: string) {
 }
 
 /** Sends one complete MIME message from the account. Throws MailError. */
-export async function sendRaw(account: MailAccount, raw: string, to: string, onRotate: (refreshToken: string) => Promise<void>): Promise<void> {
+export async function sendRaw(account: SendAccount, raw: string, to: string | string[], onRotate: (refreshToken: string) => Promise<void>): Promise<void> {
   if (account.provider === "GOOGLE") return sendGoogle(account, raw, onRotate);
   if (account.provider === "MICROSOFT") return sendMicrosoft(account, raw, onRotate);
   return sendSmtp(account, raw, to);

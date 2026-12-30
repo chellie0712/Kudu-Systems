@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getUser } from "@/auth";
 import { can } from "@/lib/permissions";
-import { tenantDb } from "@/lib/db";
+import { currentCompany, tenantDb } from "@/lib/db";
 import { encryptSecret } from "@/lib/secret";
-import { MAILBOX_STATE_COOKIE, PROVIDER_DAILY_CAP, forgetToken, google, mailboxCallbackUrl, microsoft } from "@/lib/email/providers";
+import { MAILBOX_FOR_COOKIE, MAILBOX_STATE_COOKIE, PROVIDER_DAILY_CAP, forgetToken, google, mailboxCallbackUrl, microsoft } from "@/lib/email/providers";
 
 const decodeJwt = (jwt: string) => JSON.parse(Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString("utf8") || "{}") as Record<string, unknown>;
 
@@ -15,15 +15,18 @@ const decodeJwt = (jwt: string) => JSON.parse(Buffer.from(jwt.split(".")[1] ?? "
 export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const url = new URL(req.url);
-  const back = (q: string) => NextResponse.redirect(new URL(`/account?${q}#mailbox`, req.url));
+  const jar = await cookies();
+  const forCompany = jar.get(MAILBOX_FOR_COOKIE)?.value === "company";
+  const back = (q: string) => NextResponse.redirect(new URL(forCompany ? `/settings/email?${q}#mailbox` : `/account?${q}#mailbox`, req.url));
   const fail = (m: string) => back(`err=${encodeURIComponent(m)}`);
   const user = await getUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));
-  if (!can(user, "email.connect")) return NextResponse.redirect(new URL("/no-access?need=email.connect", req.url));
+  const need = forCompany ? "settings.manage" : "email.connect";
+  if (!can(user, need)) return NextResponse.redirect(new URL(`/no-access?need=${need}`, req.url));
   if (provider !== "google" && provider !== "microsoft") return fail("Unknown mail provider.");
-  const jar = await cookies();
   const expected = jar.get(MAILBOX_STATE_COOKIE)?.value;
   jar.delete({ name: MAILBOX_STATE_COOKIE, path: "/api/mailbox" });
+  jar.delete({ name: MAILBOX_FOR_COOKIE, path: "/api/mailbox" });
   if (url.searchParams.get("error")) return fail(`Sign-in was cancelled (${url.searchParams.get("error_description") || url.searchParams.get("error")}).`);
   if (!expected || url.searchParams.get("state") !== expected) return fail("The sign-in expired. Please try again.");
 
@@ -60,6 +63,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   }
   mailbox = mailbox.trim().toLowerCase();
   if (!mailbox) return fail("Could not read the mailbox's email address. Please try again.");
+
+  if (forCompany) {
+    // The company's sending address: any mailbox the admin signs in to (e.g. accounts@...).
+    const { db, company } = await currentCompany();
+    const p = isGoogle ? "GOOGLE" : "MICROSOFT";
+    forgetToken(`company-mailbox:${company.id}`);
+    const settings = await db.settings.findUnique({ where: { id: 1 }, select: { companyName: true } });
+    const data = { provider: p, email: mailbox, secret: encryptSecret(tokens.refresh_token), lastError: "", smtpHost: "", smtpUser: "", connectedBy: user.name || user.email } as const;
+    await db.companyMailbox.upsert({ where: { id: 1 }, update: data, create: { ...data, id: 1, fromName: settings?.companyName ?? "" } });
+    return back(`msg=${encodeURIComponent(`Connected. Quotations, job cards and invoices will be emailed from ${mailbox}. Send yourself a test to check.`)}`);
+  }
   if (mailbox !== user.email.toLowerCase()) {
     return fail(`You signed in as ${mailbox}, but your Kudu sign-in email is ${user.email}. Campaigns go out from your sign-in address, so connect that mailbox (or ask an admin to change your sign-in email first).`);
   }
