@@ -17,7 +17,7 @@ export async function CopilotSettings({ enabled, dailyLimit }: { enabled: boolea
   const cost = costUsd({ inputTokens: total._sum.inputTokens ?? 0, outputTokens: total._sum.outputTokens ?? 0, cacheRead: total._sum.cacheRead ?? 0, cacheWrite: total._sum.cacheWrite ?? 0 });
 
   return (
-    <div id="copilot" className="card mt-6 p-6">
+    <div id="copilot" className="card p-5">
       <SectionTitle>AI copilot</SectionTitle>
       <p className="mb-3 text-sm text-charcoal-500">
         The copilot answers questions about your records and drafts messages, using Claude ({MODEL}) from Anthropic. It sees only what the person asking may see, and the only thing it changes is adding a

@@ -74,7 +74,7 @@ export async function AccountingSettings({ s, db }: { s: Settings; db: Parameter
   const who = shortName(a?.id);
 
   return (
-    <div id="accounting" className="card mt-6 space-y-4 p-6">
+    <div id="accounting" className="card space-y-4 p-5">
       <SectionTitle>Accounting package</SectionTitle>
       <p className="text-sm text-charcoal-500">
         Link Kudu with one accounting package. Customers, issued invoices and payments go from Kudu to the package, and payments captured there come back to Kudu

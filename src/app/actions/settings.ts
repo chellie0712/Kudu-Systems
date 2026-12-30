@@ -22,34 +22,42 @@ export async function saveSettings(fd: FormData) {
     "quoteTerms", "invoiceTerms", "quotePrefix", "jobCardPrefix", "invoicePrefix", "queryPrefix", "googleCalendarId",
     "jobCardTitle", "jobCardSubtitle", "pcoNumber", "warrantyCovers", "warrantyTerms", "labourDescription", "poPrefix",
   ] as const;
+  // The Settings page has one form per category, so only save the fields this form sent.
+  // Fields that are not on the submitted form keep their saved values.
+  const has = (f: string) => fd.has(f);
   const data: Record<string, string | number | boolean | null> = {};
-  for (const f of textFields) data[f] = str(fd, f);
-  data.vatRate = num(fd, "vatRate", 15);
-  data.quoteValidityDays = Math.round(num(fd, "quoteValidityDays", 30));
-  data.invoiceDueDays = Math.round(num(fd, "invoiceDueDays", 30));
-  data.warrantyMonths = Math.round(num(fd, "warrantyMonths", 3));
-  data.pcoSignature = str(fd, "pcoSignature") || null;
-  data.labourRate = Math.max(0, toCents(str(fd, "labourRate")));
-  data.invoiceApproval = fd.get("invoiceApproval") === "on";
-  data.invoiceApprovalThreshold = Math.max(0, toCents(str(fd, "invoiceApprovalThreshold")));
-  data.quoteApproval = fd.get("quoteApproval") === "on";
-  data.quoteApprovalThreshold = Math.max(0, toCents(str(fd, "quoteApprovalThreshold")));
-  data.poApproval = fd.get("poApproval") === "on";
-  data.poApprovalThreshold = Math.max(0, toCents(str(fd, "poApprovalThreshold")));
-  data.claimAutoApprove = Math.max(0, toCents(str(fd, "claimAutoApprove")));
-  data.annualLeaveDays = Math.max(0, Math.min(365, num(fd, "annualLeaveDays", 15)));
-  data.poPrefix = String(data.poPrefix || "PO-");
-  data.labourRoundMinutes = Math.max(0, Math.min(60, Math.round(num(fd, "labourRoundMinutes", 15))));
-  try {
-    data.logo = parseLogo(str(fd, "logo"));
-  } catch (e) {
-    redirect(`/settings?err=${encodeURIComponent((e as Error).message)}`);
+  for (const f of textFields) if (has(f)) data[f] = str(fd, f);
+  if (has("vatRate")) data.vatRate = num(fd, "vatRate", 15);
+  if (has("quoteValidityDays")) data.quoteValidityDays = Math.round(num(fd, "quoteValidityDays", 30));
+  if (has("invoiceDueDays")) data.invoiceDueDays = Math.round(num(fd, "invoiceDueDays", 30));
+  if (has("warrantyMonths")) data.warrantyMonths = Math.round(num(fd, "warrantyMonths", 3));
+  if (has("pcoSignature")) data.pcoSignature = str(fd, "pcoSignature") || null;
+  if (has("labourRate")) data.labourRate = Math.max(0, toCents(str(fd, "labourRate")));
+  if (has("labourRoundMinutes")) data.labourRoundMinutes = Math.max(0, Math.min(60, Math.round(num(fd, "labourRoundMinutes", 15))));
+  // Ticked boxes are only sent when ticked, so the approvals form is recognised by its amount fields.
+  if (has("invoiceApprovalThreshold")) {
+    data.invoiceApproval = fd.get("invoiceApproval") === "on";
+    data.invoiceApprovalThreshold = Math.max(0, toCents(str(fd, "invoiceApprovalThreshold")));
+    data.quoteApproval = fd.get("quoteApproval") === "on";
+    data.quoteApprovalThreshold = Math.max(0, toCents(str(fd, "quoteApprovalThreshold")));
+    data.poApproval = fd.get("poApproval") === "on";
+    data.poApprovalThreshold = Math.max(0, toCents(str(fd, "poApprovalThreshold")));
+    data.claimAutoApprove = Math.max(0, toCents(str(fd, "claimAutoApprove")));
+    data.annualLeaveDays = Math.max(0, Math.min(365, num(fd, "annualLeaveDays", 15)));
+  }
+  if (has("poPrefix")) data.poPrefix = String(data.poPrefix || "PO-");
+  if (has("logo")) {
+    try {
+      data.logo = parseLogo(str(fd, "logo"));
+    } catch (e) {
+      redirect(`/settings?err=${encodeURIComponent((e as Error).message)}`);
+    }
   }
   const before = await getSettings();
   await db.settings.update({
     where: { id: 1 },
     // Changing calendars invalidates the incremental sync token.
-    data: { ...data, ...(data.googleCalendarId !== before.googleCalendarId ? { googleSyncToken: null } : {}) },
+    data: { ...data, ...(has("googleCalendarId") && data.googleCalendarId !== before.googleCalendarId ? { googleSyncToken: null } : {}) },
   });
   revalidatePath("/", "layout");
   redirect("/settings?msg=Settings+saved");
