@@ -189,8 +189,8 @@ export function LayoutDesigner({ quote, invoice, logo, initial, action }: Props)
               className="btn-outline"
               onClick={() => {
                 setStyle(DEFAULT_STYLE);
-                setQuoteLayout("classic");
-                setInvoiceLayout("classic");
+                setQuoteLayout("statement");
+                setInvoiceLayout("statement");
                 setSame(true);
               }}
             >

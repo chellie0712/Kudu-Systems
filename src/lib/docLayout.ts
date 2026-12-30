@@ -5,14 +5,14 @@
 
 export const LAYOUTS = [
   {
-    id: "classic",
-    name: "Classic",
-    description: "The original Kudu layout: logo and company details on the left, document number on the right, dark table header.",
-  },
-  {
     id: "statement",
     name: "Statement",
-    description: "Laid out like a Sage quote: document details top left, logo top right, FROM and TO columns, comments in italics under each line, banking details and totals at the bottom, terms on the next page.",
+    description: "The standard layout, laid out like a Sage quote: document details top left, logo top right, FROM and TO columns, comments in italics under each line, banking details and totals at the bottom, terms on the next page.",
+  },
+  {
+    id: "classic",
+    name: "Classic",
+    description: "The first Kudu layout: logo and company details on the left, document number on the right, dark table header.",
   },
   {
     id: "modern",
@@ -34,7 +34,7 @@ export const LAYOUTS = [
 export type LayoutId = (typeof LAYOUTS)[number]["id"];
 
 export function layoutId(value: string | null | undefined): LayoutId {
-  return LAYOUTS.some((l) => l.id === value) ? (value as LayoutId) : "classic";
+  return LAYOUTS.some((l) => l.id === value) ? (value as LayoutId) : "statement";
 }
 
 export const FONTS = {
