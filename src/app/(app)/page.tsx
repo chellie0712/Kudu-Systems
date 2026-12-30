@@ -20,7 +20,9 @@ import { byMonth, monthLabel, monthsOf, periodFrom, PRESET_LABELS, PRESETS } fro
 import { loadCalendar } from "@/lib/calendar/events";
 import { DAY, dayKeyOf, fromWall, toWall, wallOfKey } from "@/lib/calendar/time";
 import { Funnel, SERIES, StackedBars, type Series } from "@/components/dashboard/Charts";
-import { DaySchedule } from "@/components/dashboard/DaySchedule";
+import { DayNav, DaySchedule } from "@/components/dashboard/DaySchedule";
+import { DashboardBoard, type BoardBlock } from "@/components/dashboard/DashboardBoard";
+import { readPrefs } from "@/lib/dashboard";
 
 /** My open tasks, red when any are overdue, plus overdue tasks escalated to me. Escalates on load. */
 async function TasksBanner({ db, user }: { db: TenantDb; user: AppUser }) {
@@ -72,6 +74,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   if (!can(user, "dashboard.money")) return <TechnicianHome user={user} db={db} />;
   const sp = await searchParams;
+  const prefs = readPrefs((await db.user.findUnique({ where: { id: user.id }, select: { dashboardPrefs: true } }))?.dashboardPrefs);
+  const show = (id: string) => !prefs.hidden.includes(id);
   const settings = await getSettings();
   const sym = settings.currencySymbol;
   const now = new Date();
@@ -122,7 +126,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       take: 6,
     }),
     can(user, "tasks.view") ? db.task.findMany({ where: myOpen, select: { priority: true, dueAt: true, category: true } }) : Promise.resolve([]),
-    loadCalendar(db, user, { from: dayFrom, to: dayTo, branchId }).then((items) => (person ? items.filter((i) => i.assignedToId === person.id || i.calendar === "holidays") : items)),
+    (show("schedule") ? loadCalendar(db, user, { from: dayFrom, to: dayTo, branchId }) : Promise.resolve([])).then((items) => (person ? items.filter((i) => i.assignedToId === person.id || i.calendar === "holidays") : items)),
     can(user, "tasks.view")
       ? db.task.count({ where: { status: { in: OPEN_TASK }, dueAt: { gte: dayFrom, lt: dayTo }, assignedToId: person ? person.id : user.id } })
       : Promise.resolve(0),
@@ -218,23 +222,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const jobOwner = person ? { technicianId: person.id } : jobsAll ? {} : { technicianId: user.id };
   const taskOwner = person ? { assignedToId: person.id } : can(user, "tasks.viewAll") ? {} : { assignedToId: user.id };
   const [pQuotes, pInvoices, pJobs, pTasks, pCustomers] = await Promise.all([
-    canQuotes
+    canQuotes && (show("chart-quotes") || show("chart-conversion"))
       ? db.quotation.findMany({ where: { issueDate: inPeriod, ...ofBranch }, select: { status: true, issueDate: true, _count: { select: { jobCards: true, invoices: true } } } })
       : Promise.resolve([]),
-    canInvoices
+    canInvoices && show("chart-revenue")
       ? db.invoice.findMany({ where: { issueDate: inPeriod, status: { notIn: ["DRAFT", "CANCELLED"] }, ...ofBranch }, select: { issueDate: true, total: true, amountPaid: true } })
       : Promise.resolve([]),
-    db.jobCard.findMany({
-      where: { ...ofBranch, ...jobOwner, status: { not: "CANCELLED" }, OR: [{ scheduledStart: inPeriod }, { scheduledStart: null, createdAt: inPeriod }] },
-      select: { status: true, scheduledStart: true, createdAt: true },
-    }),
-    can(user, "tasks.view")
+    show("chart-jobs")
+      ? db.jobCard.findMany({
+          where: { ...ofBranch, ...jobOwner, status: { not: "CANCELLED" }, OR: [{ scheduledStart: inPeriod }, { scheduledStart: null, createdAt: inPeriod }] },
+          select: { status: true, scheduledStart: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+    can(user, "tasks.view") && show("chart-tasks")
       ? db.task.findMany({
           where: { ...taskOwner, status: { not: "CANCELLED" }, OR: [{ dueAt: inPeriod }, { dueAt: null, createdAt: inPeriod }] },
           select: { status: true, priority: true },
         })
       : Promise.resolve([]),
-    can(user, "customers.view")
+    can(user, "customers.view") && show("chart-customers")
       ? db.customer.findMany({ where: { createdAt: inPeriod, ...(branchId ? { branchId } : {}) }, select: { createdAt: true } })
       : Promise.resolve([]),
   ]);
@@ -281,259 +287,328 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     { label: "Open job cards", value: String(openJobs), href: "/job-cards?status=SCHEDULED" },
     { label: "Outstanding", value: money(outstanding, sym), sub: overdueTotal ? `${money(overdueTotal, sym)} overdue` : undefined, href: "/invoices?status=OVERDUE" },
   ];
+  const headline = (text?: string) => (text ? <span className="text-[13px] font-semibold tabular-nums text-charcoal-800">{text}</span> : undefined);
+  const smallLink = (to: string, text: string) => <Link href={to} className="text-[12px] font-medium text-kudu-600 hover:underline">{text}</Link>;
 
-  return (
-    <div>
-      <PageHeader
-        title={`Welcome, ${user.name.split(" ")[0]}`}
-        subtitle={[fmtDate(now), branchName && `${branchName} branch`].filter(Boolean).join(" · ")}
-        actions={
-          <>
-            <Link href="/customers/new" className="btn-outline">+ Customer</Link>
-            <Link href="/quotations/new" className="btn-primary">+ Quotation</Link>
-          </>
-        }
-      />
-      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="card group relative overflow-hidden px-4 py-3 transition-shadow hover:shadow-md">
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
-            <div className="flex items-center justify-between text-xs font-medium text-charcoal-500">
-              {s.label}
-              <span className="text-charcoal-300 transition-colors group-hover:text-kudu-600" aria-hidden>→</span>
-            </div>
-            <div className="mt-1 text-lg leading-tight font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
-            {s.sub && <div className="mt-0.5 text-[13px] font-medium text-kudu-600">{s.sub}</div>}
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          {can(user, "tasks.view") && (
-            <section className="card p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-charcoal-900">Your tasks</h2>
-                <Link href="/tasks/new" className="text-[12px] font-medium text-kudu-600 hover:underline">+ New task</Link>
+  // Every block the user may see, in the standard order. A hidden block gets no body (its data is skipped).
+  const all: (BoardBlock & { allowed: boolean })[] = [
+    {
+      id: "figures",
+      title: "Key figures",
+      area: "top",
+      allowed: true,
+      body: (
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {stats.map((s) => (
+            <Link key={s.label} href={s.href} className="group relative overflow-hidden rounded-lg border border-charcoal-100 px-3 py-2.5 transition-shadow hover:shadow-md">
+              <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-kudu-600 to-kudu-400 opacity-80" aria-hidden />
+              <div className="flex items-center justify-between text-xs font-medium text-charcoal-500">
+                {s.label}
+                <span className="text-charcoal-300 transition-colors group-hover:text-kudu-600" aria-hidden>→</span>
               </div>
-              <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-x-6">
-                  {[
-                    { label: "High priority", value: taskStats.high, href: "/tasks?view=mine", red: false },
-                    { label: "All open", value: taskStats.all, href: "/tasks?view=mine", red: false },
-                    { label: "Overdue", value: taskStats.overdue, href: "/tasks?view=overdue", red: taskStats.overdue > 0 },
-                    { label: "Due today", value: taskStats.today, href: "/tasks?view=mine", red: false },
-                  ].map((t) => (
-                    <Link key={t.label} href={t.href} className="group text-center sm:text-left">
-                      <div className="text-[10px] font-semibold tracking-wide text-charcoal-500 uppercase">{t.label}</div>
-                      <div className={`text-2xl leading-tight font-semibold tabular-nums underline-offset-4 group-hover:underline ${t.red ? "text-kudu-600" : "text-charcoal-900"}`}>{t.value}</div>
-                    </Link>
-                  ))}
-                </div>
-                <div className="min-w-0 border-charcoal-100 sm:border-l sm:pl-5">
-                  <div className="mb-1 text-[10px] font-semibold tracking-wide text-charcoal-500 uppercase">By type</div>
-                  {categories.length === 0 ? (
-                    <p className="text-[13px] text-charcoal-500">No open tasks. 👍</p>
-                  ) : (
-                    <ul className="text-[13px]">
-                      {categories.map(([c, n]) => (
-                        <li key={c}>
-                          <Link href={`/tasks?view=mine&q=${encodeURIComponent(c === "Other" ? "" : c)}`} className="flex items-center justify-between gap-2 rounded px-1 py-1 hover:bg-charcoal-50 hover:text-kudu-700">
-                            <span className="truncate">{c}</span>
-                            <span className="rounded-full bg-charcoal-100 px-1.5 text-[11px] font-semibold tabular-nums text-charcoal-700">{n}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
-
-          <section className="card p-0">
-            <div className="px-4 pt-4 pb-2">
-              <h2 className="text-sm font-semibold text-charcoal-900">Next actions</h2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {ACTION_GROUPS.map((g) => {
-                  const n = g.key ? actions.filter((a) => a.group === g.key).length : actions.length;
-                  const on = actionGroup === g.key;
-                  return (
-                    <Link
-                      key={g.key || "all"}
-                      href={href({ actions: g.key || undefined }, "#actions")}
-                      scroll={false}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium ring-1 ring-inset ${on ? "bg-charcoal-800 text-white ring-charcoal-800" : "bg-white text-charcoal-600 ring-charcoal-200 hover:text-kudu-700"}`}
-                    >
-                      {g.label}
-                      <span className={`tabular-nums ${on ? "text-charcoal-200" : "text-charcoal-400"}`}>{n}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-            <ul id="actions" className="divide-y divide-charcoal-100 border-t border-charcoal-100">
-              {shownActions.length === 0 ? (
-                <li className="px-4 py-6 text-center text-[13px] text-charcoal-500">Nothing needs you right now. 👍</li>
-              ) : (
-                shownActions.map((a) => (
-                  <li key={a.key} className="flex items-start gap-3 px-4 py-2.5">
-                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${GROUP_ICON[a.group].cls}`} aria-hidden>
-                      <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d={GROUP_ICON[a.group].path} /></svg>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] text-charcoal-800 [&_b]:font-semibold">{a.title}</div>
-                      <div className="truncate text-[12px] text-charcoal-500">{a.detail}</div>
-                    </div>
-                    <Link href={a.href} className="btn-outline shrink-0 px-2.5 py-1 text-[12px]">{a.cta}</Link>
-                  </li>
-                ))
-              )}
-            </ul>
-          </section>
-          <div className="grid min-w-0 gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-            <div className="card p-4">
-              <SectionTitle>Overdue invoices</SectionTitle>
-              {overdue.length === 0 ? (
-                <p className="text-[13px] text-charcoal-500">None. 👍</p>
-              ) : (
-                <ul className="divide-y divide-charcoal-100 text-[13px]">
-                  {overdue.map((i) => (
-                    <li key={i.id} className="flex justify-between gap-3 py-1.5">
-                      <div className="min-w-0">
-                        <Link href={`/invoices/${i.id}`} className="font-medium text-kudu-600 hover:underline">{i.number}</Link>
-                        <span className="ml-2 text-charcoal-500">{i.customer.name}</span>
-                        <div className="text-xs text-charcoal-500">Due {fmtDate(i.dueDate)}</div>
-                      </div>
-                      <span className="font-semibold tabular-nums">{money(i.total - i.amountPaid, sym)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="card p-4">
-              <SectionTitle>Recent quotations</SectionTitle>
-              {recentQuotes.length === 0 ? (
-                <p className="text-[13px] text-charcoal-500">No quotations yet.</p>
-              ) : (
-                <ul className="divide-y divide-charcoal-100 text-[13px]">
-                  {recentQuotes.map((q) => (
-                    <li key={q.id} className="flex items-center justify-between gap-3 py-1.5">
-                      <div className="min-w-0 truncate">
-                        <Link href={`/quotations/${q.id}`} className="font-medium text-kudu-600 hover:underline">{q.number}</Link>
-                        <span className="ml-2">{q.customer.name}</span>
-                        {q.title && <span className="ml-2 text-charcoal-500">· {q.title}</span>}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        <StatusBadge status={q.status} />
-                        <span className="tabular-nums">{money(q.total, sym)}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+              <div className="mt-1 text-lg leading-tight font-semibold tracking-tight text-charcoal-900 tabular-nums">{s.value}</div>
+              {s.sub && <div className="mt-0.5 text-[13px] font-medium text-kudu-600">{s.sub}</div>}
+            </Link>
+          ))}
         </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          <DaySchedule
-            title={`${dayK === todayKey ? "Today · " : ""}${dayTitle}${personName ? ` · ${personName}` : ""}`}
-            items={dayItems}
-            dayStartWall={dayWall}
-            nowWall={toWall(now, APP_TIMEZONE)}
-            prevHref={href({ day: dayKeyOf(dayWall - DAY) })}
-            nextHref={href({ day: dayKeyOf(dayWall + DAY) })}
-            todayHref={href({ day: undefined })}
-            isToday={dayK === todayKey}
-            tasksDue={dayTasks}
-            tasksHref={person ? "/tasks?view=team" : "/tasks?view=mine"}
-          />
-          <div className="card p-4">
-            <SectionTitle>Coming up</SectionTitle>
-            {upcoming.length === 0 ? (
-              <p className="text-[13px] text-charcoal-500">Nothing in the next 14 days.</p>
+      ),
+    },
+    {
+      id: "tasks",
+      title: "Your tasks",
+      area: "main",
+      allowed: can(user, "tasks.view"),
+      extra: smallLink("/tasks/new", "+ New task"),
+      body: (
+        <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-x-6">
+            {[
+              { label: "High priority", value: taskStats.high, href: "/tasks?view=mine", red: false },
+              { label: "All open", value: taskStats.all, href: "/tasks?view=mine", red: false },
+              { label: "Overdue", value: taskStats.overdue, href: "/tasks?view=overdue", red: taskStats.overdue > 0 },
+              { label: "Due today", value: taskStats.today, href: "/tasks?view=mine", red: false },
+            ].map((t) => (
+              <Link key={t.label} href={t.href} className="group text-center sm:text-left">
+                <div className="text-[10px] font-semibold tracking-wide text-charcoal-500 uppercase">{t.label}</div>
+                <div className={`text-2xl leading-tight font-semibold tabular-nums underline-offset-4 group-hover:underline ${t.red ? "text-kudu-600" : "text-charcoal-900"}`}>{t.value}</div>
+              </Link>
+            ))}
+          </div>
+          <div className="min-w-0 border-charcoal-100 sm:border-l sm:pl-5">
+            <div className="mb-1 text-[10px] font-semibold tracking-wide text-charcoal-500 uppercase">By type</div>
+            {categories.length === 0 ? (
+              <p className="text-[13px] text-charcoal-500">No open tasks. 👍</p>
             ) : (
-              <ul className="divide-y divide-charcoal-100 text-[13px]">
-                {upcoming.map((e) => (
-                  <li key={e.id} className="flex justify-between gap-3 py-1.5">
-                    <div className="min-w-0">
-                      <Link href={e.jobCardId ? `/job-cards/${e.jobCardId}` : `/calendar/${e.id}`} className="block truncate font-medium hover:text-kudu-600">{e.title}</Link>
-                      {e.customer && <div className="truncate text-xs text-charcoal-500">{e.customer.name}</div>}
-                    </div>
-                    <span className="shrink-0 text-[12px] text-charcoal-500">{e.allDay ? fmtDate(e.start) : fmtDateTime(e.start)}</span>
+              <ul className="text-[13px]">
+                {categories.map(([c, n]) => (
+                  <li key={c}>
+                    <Link href={`/tasks?view=mine&q=${encodeURIComponent(c === "Other" ? "" : c)}`} className="flex items-center justify-between gap-2 rounded px-1 py-1 hover:bg-charcoal-50 hover:text-kudu-700">
+                      <span className="truncate">{c}</span>
+                      <span className="rounded-full bg-charcoal-100 px-1.5 text-[11px] font-semibold tabular-nums text-charcoal-700">{n}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
             )}
-            <Link href="/calendar" className="mt-2 inline-block text-[12px] font-medium text-kudu-600 hover:underline">Open calendar →</Link>
           </div>
         </div>
-      </div>
-
-      <section id="insights" className="mt-6">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-sm font-semibold text-charcoal-900">Insights</h2>
-          <div className="flex flex-wrap gap-1">
-            {PRESETS.map((k) => (
-              <Link
-                key={k}
-                href={href({ preset: k, from: undefined, to: undefined }, "#insights")}
-                scroll={false}
-                className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${period.label === PRESET_LABELS[k] ? "bg-charcoal-800 text-white" : "bg-white text-charcoal-600 ring-1 ring-charcoal-200 hover:text-kudu-600"}`}
-              >
-                {PRESET_LABELS[k]}
-              </Link>
+      ),
+    },
+    {
+      id: "actions",
+      title: "Next actions",
+      area: "main",
+      allowed: true,
+      flush: true,
+      body: (
+        <>
+          <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+            {ACTION_GROUPS.map((g) => {
+              const n = g.key ? actions.filter((a) => a.group === g.key).length : actions.length;
+              const on = actionGroup === g.key;
+              return (
+                <Link
+                  key={g.key || "all"}
+                  href={href({ actions: g.key || undefined }, "#actions")}
+                  scroll={false}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium ring-1 ring-inset ${on ? "bg-charcoal-800 text-white ring-charcoal-800" : "bg-white text-charcoal-600 ring-charcoal-200 hover:text-kudu-700"}`}
+                >
+                  {g.label}
+                  <span className={`tabular-nums ${on ? "text-charcoal-200" : "text-charcoal-400"}`}>{n}</span>
+                </Link>
+              );
+            })}
+          </div>
+          <ul id="actions" className="divide-y divide-charcoal-100 border-t border-charcoal-100">
+            {shownActions.length === 0 ? (
+              <li className="px-4 py-6 text-center text-[13px] text-charcoal-500">Nothing needs you right now. 👍</li>
+            ) : (
+              shownActions.map((a) => (
+                <li key={a.key} className="flex items-start gap-3 px-4 py-2.5">
+                  <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${GROUP_ICON[a.group].cls}`} aria-hidden>
+                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d={GROUP_ICON[a.group].path} /></svg>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] text-charcoal-800 [&_b]:font-semibold">{a.title}</div>
+                    <div className="truncate text-[12px] text-charcoal-500">{a.detail}</div>
+                  </div>
+                  <Link href={a.href} className="btn-outline shrink-0 px-2.5 py-1 text-[12px]">{a.cta}</Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: "overdue",
+      title: "Overdue invoices",
+      area: "main",
+      allowed: can(user, "invoices.view"),
+      extra: overdue.length ? headline(money(overdueTotal, sym)) : undefined,
+      body:
+        overdue.length === 0 ? (
+          <p className="text-[13px] text-charcoal-500">None. 👍</p>
+        ) : (
+          <ul className="divide-y divide-charcoal-100 text-[13px]">
+            {overdue.map((i) => (
+              <li key={i.id} className="flex justify-between gap-3 py-1.5">
+                <div className="min-w-0 truncate">
+                  <Link href={`/invoices/${i.id}`} className="font-medium text-kudu-600 hover:underline">{i.number}</Link>
+                  <span className="ml-2">{i.customer.name}</span>
+                  <span className="ml-2 text-charcoal-500">· due {fmtDate(i.dueDate)}</span>
+                </div>
+                <span className="shrink-0 font-semibold tabular-nums">{money(i.total - i.amountPaid, sym)}</span>
+              </li>
             ))}
-          </div>
-          {seeAll && (
-            <form action="/" className="flex items-center gap-1">
-              {sp.preset && <input type="hidden" name="preset" value={sp.preset} />}
-              {sp.from && <input type="hidden" name="from" value={sp.from} />}
-              {sp.to && <input type="hidden" name="to" value={sp.to} />}
-              {sp.day && <input type="hidden" name="day" value={sp.day} />}
-              <select name="user" defaultValue={person?.id ?? ""} className="input w-44 py-1 text-[12px]" aria-label="Staff member">
-                <option value="">Everyone</option>
-                {staff.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name || s.email}</option>
-                ))}
-              </select>
-              <button className="btn-dark py-1 text-[12px]">Show</button>
-            </form>
-          )}
-        </div>
-        {person && <p className="-mt-1 mb-3 text-[12px] text-charcoal-500">Showing {personName}&apos;s jobs, tasks and schedule. Quotes, invoices and customers have no owner, so they show the whole {branchName ? "branch" : "company"}.</p>}
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {canQuotes && (
-            <StackedBars title="Quotation progress" meta={meta("By issue date")} cols={cols} series={quoteSeries} headline={`${pQuotes.length} quotes`} />
-          )}
-          {canQuotes && (
-            <Funnel
-              title="Quotation conversion"
-              meta={meta("Created → booked")}
-              headline={winRate === null ? undefined : `Win rate ${winRate}%`}
-              steps={[
-                { label: "Created", value: pQuotes.length, href: "/quotations" },
-                { label: "Sent to customer", value: sentQ.length, href: "/quotations?status=SENT" },
-                { label: "Accepted", value: wonQ.length, href: "/quotations?status=ACCEPTED" },
-                { label: "Job card or invoice made", value: bookedQ.length },
-              ]}
-            />
-          )}
-          {canInvoices && (
-            <StackedBars title="Invoiced revenue" meta={meta("Incl. VAT")} cols={cols} series={paidSeries} format={fmtMoney} headline={fmtMoney(invoicedTotal)} />
-          )}
-          <StackedBars title="Job cards" meta={meta(personName || (jobsAll ? "" : "Yours"), "By booked date")} cols={cols} series={jobSeries} headline={`${pJobs.length} jobs`} />
-          {can(user, "tasks.view") && (
-            <StackedBars title="Tasks done" meta={meta(personName || (can(user, "tasks.viewAll") ? "Everyone" : "Yours"), "By due date")} cols={taskCols} series={taskSeries} headline={pTasks.length ? `${Math.round((tasksDone / pTasks.length) * 100)}% done` : undefined} />
-          )}
-          {can(user, "customers.view") && (
-            <StackedBars title="New customers" meta={meta()} cols={cols} series={[{ label: "New customers", colour: "#9b1530", values: byMonth(pCustomers, (c) => c.createdAt, one) }]} headline={String(pCustomers.length)} />
-          )}
-        </div>
-      </section>
+          </ul>
+        ),
+    },
+    {
+      id: "quotes",
+      title: "Recent quotations",
+      area: "main",
+      allowed: canQuotes,
+      extra: smallLink("/quotations", "All quotations →"),
+      body:
+        recentQuotes.length === 0 ? (
+          <p className="text-[13px] text-charcoal-500">No quotations yet.</p>
+        ) : (
+          <ul className="divide-y divide-charcoal-100 text-[13px]">
+            {recentQuotes.map((q) => (
+              <li key={q.id} className="flex items-center justify-between gap-3 py-1.5">
+                <div className="min-w-0 truncate">
+                  <Link href={`/quotations/${q.id}`} className="font-medium text-kudu-600 hover:underline">{q.number}</Link>
+                  <span className="ml-2">{q.customer.name}</span>
+                  {q.title && <span className="ml-2 text-charcoal-500">· {q.title}</span>}
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <StatusBadge status={q.status} />
+                  <span className="tabular-nums">{money(q.total, sym)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ),
+    },
+    {
+      id: "schedule",
+      name: "Day schedule",
+      title: `${dayK === todayKey ? "Today · " : ""}${dayTitle}`,
+      area: "side",
+      allowed: true,
+      meta: personName || undefined,
+      flush: true,
+      extra: <DayNav prevHref={href({ day: dayKeyOf(dayWall - DAY) })} nextHref={href({ day: dayKeyOf(dayWall + DAY) })} todayHref={href({ day: undefined })} isToday={dayK === todayKey} />,
+      body: (
+        <DaySchedule
+          items={dayItems}
+          dayStartWall={dayWall}
+          nowWall={toWall(now, APP_TIMEZONE)}
+          isToday={dayK === todayKey}
+          tasksDue={dayTasks}
+          tasksHref={person ? "/tasks?view=team" : "/tasks?view=mine"}
+        />
+      ),
+    },
+    {
+      id: "upcoming",
+      title: "Coming up",
+      area: "side",
+      allowed: true,
+      meta: "Next 14 days",
+      extra: smallLink("/calendar", "Calendar →"),
+      body:
+        upcoming.length === 0 ? (
+          <p className="text-[13px] text-charcoal-500">Nothing in the next 14 days.</p>
+        ) : (
+          <ul className="divide-y divide-charcoal-100 text-[13px]">
+            {upcoming.map((e) => (
+              <li key={e.id} className="flex justify-between gap-3 py-1.5">
+                <div className="min-w-0">
+                  <Link href={e.jobCardId ? `/job-cards/${e.jobCardId}` : `/calendar/${e.id}`} className="block truncate font-medium hover:text-kudu-600">{e.title}</Link>
+                  {e.customer && <div className="truncate text-xs text-charcoal-500">{e.customer.name}</div>}
+                </div>
+                <span className="shrink-0 text-[12px] text-charcoal-500">{e.allDay ? fmtDate(e.start) : fmtDateTime(e.start)}</span>
+              </li>
+            ))}
+          </ul>
+        ),
+    },
+    {
+      id: "chart-quotes",
+      title: "Quotation progress",
+      area: "insights",
+      allowed: canQuotes,
+      meta: meta("By issue date"),
+      extra: headline(`${pQuotes.length} quotes`),
+      body: <StackedBars title="Quotation progress" cols={cols} series={quoteSeries} />,
+    },
+    {
+      id: "chart-conversion",
+      title: "Quotation conversion",
+      area: "insights",
+      allowed: canQuotes,
+      meta: meta("Created → booked"),
+      extra: headline(winRate === null ? undefined : `Win rate ${winRate}%`),
+      body: (
+        <Funnel
+          steps={[
+            { label: "Created", value: pQuotes.length, href: "/quotations" },
+            { label: "Sent to customer", value: sentQ.length, href: "/quotations?status=SENT" },
+            { label: "Accepted", value: wonQ.length, href: "/quotations?status=ACCEPTED" },
+            { label: "Job card or invoice made", value: bookedQ.length },
+          ]}
+        />
+      ),
+    },
+    {
+      id: "chart-revenue",
+      title: "Invoiced revenue",
+      area: "insights",
+      allowed: canInvoices,
+      meta: meta("Incl. VAT"),
+      extra: headline(fmtMoney(invoicedTotal)),
+      body: <StackedBars title="Invoiced revenue" cols={cols} series={paidSeries} format={fmtMoney} />,
+    },
+    {
+      id: "chart-jobs",
+      title: "Job cards",
+      area: "insights",
+      allowed: true,
+      meta: meta(personName || (jobsAll ? "" : "Yours"), "By booked date"),
+      extra: headline(`${pJobs.length} jobs`),
+      body: <StackedBars title="Job cards" cols={cols} series={jobSeries} />,
+    },
+    {
+      id: "chart-tasks",
+      title: "Tasks done",
+      area: "insights",
+      allowed: can(user, "tasks.view"),
+      meta: meta(personName || (can(user, "tasks.viewAll") ? "Everyone" : "Yours"), "By due date"),
+      extra: headline(pTasks.length ? `${Math.round((tasksDone / pTasks.length) * 100)}% done` : undefined),
+      body: <StackedBars title="Tasks done" cols={taskCols} series={taskSeries} />,
+    },
+    {
+      id: "chart-customers",
+      title: "New customers",
+      area: "insights",
+      allowed: can(user, "customers.view"),
+      meta: meta(),
+      extra: headline(String(pCustomers.length)),
+      body: <StackedBars title="New customers" cols={cols} series={[{ label: "New customers", colour: "#9b1530", values: byMonth(pCustomers, (c) => c.createdAt, one) }]} />,
+    },
+  ];
+  const blocks: BoardBlock[] = all.filter((b) => b.allowed).map((b) => ({ id: b.id, title: b.title, name: b.name, area: b.area, meta: b.meta, extra: b.extra, flush: b.flush, body: show(b.id) ? b.body : null }));
 
-    </div>
+  return (
+    <DashboardBoard
+      title={`Welcome, ${user.name.split(" ")[0]}`}
+      subtitle={[fmtDate(now), branchName && `${branchName} branch`].filter(Boolean).join(" · ")}
+      actions={
+        <>
+          <Link href="/customers/new" className="btn-outline">+ Customer</Link>
+          <Link href="/quotations/new" className="btn-primary">+ Quotation</Link>
+        </>
+      }
+      blocks={blocks}
+      initial={prefs}
+      insightsHeader={
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto text-sm font-semibold text-charcoal-900">Insights</h2>
+            <div className="flex flex-wrap gap-1">
+              {PRESETS.map((k) => (
+                <Link
+                  key={k}
+                  href={href({ preset: k, from: undefined, to: undefined }, "#insights")}
+                  scroll={false}
+                  className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${period.label === PRESET_LABELS[k] ? "bg-charcoal-800 text-white" : "bg-white text-charcoal-600 ring-1 ring-charcoal-200 hover:text-kudu-600"}`}
+                >
+                  {PRESET_LABELS[k]}
+                </Link>
+              ))}
+            </div>
+            {seeAll && (
+              <form action="/" className="flex items-center gap-1">
+                {sp.preset && <input type="hidden" name="preset" value={sp.preset} />}
+                {sp.from && <input type="hidden" name="from" value={sp.from} />}
+                {sp.to && <input type="hidden" name="to" value={sp.to} />}
+                {sp.day && <input type="hidden" name="day" value={sp.day} />}
+                <select name="user" defaultValue={person?.id ?? ""} className="input w-44 py-1 text-[12px]" aria-label="Staff member">
+                  <option value="">Everyone</option>
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name || s.email}</option>
+                  ))}
+                </select>
+                <button className="btn-dark py-1 text-[12px]">Show</button>
+              </form>
+            )}
+          </div>
+          {person && <p className="-mt-1 mb-3 text-[12px] text-charcoal-500">Showing {personName}&apos;s jobs, tasks and schedule. Quotes, invoices and customers have no owner, so they show the whole {branchName ? "branch" : "company"}.</p>}
+        </>
+      }
+    />
   );
 }
 

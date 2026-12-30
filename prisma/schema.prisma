@@ -47,6 +47,7 @@ model User {
   mailAccount   MailAccount? // the mailbox their email campaigns are sent from
   devices       DeviceToken[] // phones signed in to the Kudu mobile app (push notifications)
   campaignsSent EmailCampaign[]
+  dashboardPrefs Json? // their own dashboard: block order, hidden and minimised blocks (src/lib/dashboard.ts)
   accounts      Account[]
   sessions      Session[]
   createdAt     DateTime  @default(now())

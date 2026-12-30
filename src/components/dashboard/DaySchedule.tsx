@@ -8,26 +8,29 @@ const HOUR_PX = 40;
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: APP_TIMEZONE });
 
+/** The day buttons for the block's title bar. */
+export function DayNav({ prevHref, nextHref, todayHref, isToday }: { prevHref: string; nextHref: string; todayHref: string; isToday: boolean }) {
+  return (
+    <>
+      {!isToday && <Link href={todayHref} className="mr-1 text-[11px] font-medium text-kudu-600 hover:underline">Today</Link>}
+      <Link href={prevHref} scroll={false} className="btn-outline px-2 py-0.5" aria-label="Previous day">‹</Link>
+      <Link href={nextHref} scroll={false} className="btn-outline px-2 py-0.5" aria-label="Next day">›</Link>
+    </>
+  );
+}
+
 /** One day as a timeline (HubSpot-style schedule column): all-day items on top, timed ones placed by the hour. */
 export function DaySchedule({
-  title,
   items,
   dayStartWall,
   nowWall,
-  prevHref,
-  nextHref,
-  todayHref,
   isToday,
   tasksDue,
   tasksHref,
 }: {
-  title: string;
   items: CalItem[];
   dayStartWall: number;
   nowWall: number;
-  prevHref: string;
-  nextHref: string;
-  todayHref: string;
   isToday: boolean;
   tasksDue: number;
   tasksHref: string;
@@ -68,20 +71,8 @@ export function DaySchedule({
   const nowMin = isToday ? minutesOfDay(nowWall) : -1;
 
   return (
-    <div className="card flex flex-col p-0">
-      <div className="flex items-center justify-between gap-2 border-b border-charcoal-100 px-4 py-2.5">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-charcoal-900">{title}</div>
-          {!isToday && (
-            <Link href={todayHref} className="text-[11px] font-medium text-kudu-600 hover:underline">Back to today</Link>
-          )}
-        </div>
-        <div className="flex shrink-0 gap-1">
-          <Link href={prevHref} className="btn-outline px-2 py-1" aria-label="Previous day">‹</Link>
-          <Link href={nextHref} className="btn-outline px-2 py-1" aria-label="Next day">›</Link>
-        </div>
-      </div>
-      <div className="space-y-1 px-3 pt-2">
+    <div>
+      <div className="space-y-1 px-3">
         {tasksDue > 0 && (
           <Link href={tasksHref} className="block rounded-md border border-charcoal-200 bg-charcoal-50 px-2 py-1 text-[12px] font-medium text-charcoal-700 hover:border-kudu-300 hover:text-kudu-700">
             ☑ {tasksDue} task{tasksDue === 1 ? "" : "s"} due

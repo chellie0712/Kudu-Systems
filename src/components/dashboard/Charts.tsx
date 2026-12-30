@@ -1,4 +1,5 @@
 // Small server-rendered charts for the dashboard's Insights grid (no chart library).
+// They render the plot only: the dashboard block around them carries the title and figure.
 // Marks follow the dataviz rules: thin bars, 4px rounded tops on the baseline, a 2px gap
 // between stacked segments, a legend for 2+ series, hover tooltips, recessive axis.
 
@@ -12,21 +13,6 @@ export const SERIES = {
   green: "#008a17",
   crimson: "#c95270",
 } as const;
-
-function ChartCard({ title, meta, headline, children }: { title: string; meta?: string; headline?: string; children: React.ReactNode }) {
-  return (
-    <figure className="card flex min-w-0 flex-col p-4">
-      <figcaption className="mb-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-[13px] font-semibold text-charcoal-900">{title}</span>
-          {headline && <span className="shrink-0 text-[13px] font-semibold tabular-nums text-charcoal-800">{headline}</span>}
-        </div>
-        {meta && <div className="mt-0.5 text-[10px] font-medium tracking-wide text-charcoal-400 uppercase">{meta}</div>}
-      </figcaption>
-      {children}
-    </figure>
-  );
-}
 
 function Legend({ series }: { series: { label: string; colour: string }[] }) {
   if (series.length < 2) return null;
@@ -45,19 +31,15 @@ function Legend({ series }: { series: { label: string; colour: string }[] }) {
 /** Column chart, one column per `cols` entry, each stacked from the series (first series at the bottom). */
 export function StackedBars({
   title,
-  meta,
   cols,
   series,
   format = (n) => String(n),
-  headline,
   empty = "Nothing in this period.",
 }: {
   title: string;
-  meta?: string;
   cols: Col[];
   series: Series[];
   format?: (n: number) => string;
-  headline?: string;
   empty?: string;
 }) {
   const totals = cols.map((c) => series.reduce((s, x) => s + (x.values.get(c.key) ?? 0), 0));
@@ -66,7 +48,7 @@ export function StackedBars({
   const showTotals = cols.length <= 6;
   const thin = cols.length > 12;
   return (
-    <ChartCard title={title} meta={meta} headline={headline}>
+    <>
       {grand === 0 ? (
         <div className="flex h-40 items-center justify-center text-[13px] text-charcoal-400">{empty}</div>
       ) : (
@@ -111,15 +93,15 @@ export function StackedBars({
         </div>
       )}
       <Legend series={series} />
-    </ChartCard>
+    </>
   );
 }
 
 /** Conversion funnel: one bar per step, each as a share of the first, with the step-to-step rate. */
-export function Funnel({ title, meta, steps, headline }: { title: string; meta?: string; steps: { label: string; value: number; href?: string }[]; headline?: string }) {
+export function Funnel({ steps }: { steps: { label: string; value: number; href?: string }[] }) {
   const first = Math.max(1, steps[0]?.value ?? 0);
   return (
-    <ChartCard title={title} meta={meta} headline={headline}>
+    <>
       {steps[0]?.value ? (
         <ol className="flex h-40 flex-col justify-between">
           {steps.map((s, i) => {
@@ -147,6 +129,6 @@ export function Funnel({ title, meta, steps, headline }: { title: string; meta?:
       ) : (
         <div className="flex h-40 items-center justify-center text-[13px] text-charcoal-400">No quotations in this period.</div>
       )}
-    </ChartCard>
+    </>
   );
 }
