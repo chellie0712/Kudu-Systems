@@ -294,8 +294,9 @@ function Statement({ doc, style, logo }: Props) {
     <div className="text-[13px]">
       {/* The quote itself. When printed it fills at least one page, so the totals sit at the bottom like Sage. */}
       <div className="flex flex-col gap-6 print:min-h-[268mm]">
-        <div className={`flex items-start justify-between gap-6 ${logoRow(style, "right")}`}>
-          <div className="min-w-0">
+        {/* Two halves like the FROM / TO columns below; the logo is centred in its half. */}
+        <div className={`flex items-start gap-8 ${logoRow(style, "right")}`}>
+          <div className="min-w-0 flex-1">
             <div className="text-3xl font-extrabold uppercase text-charcoal-900">{docTitle(doc, style)}</div>
             <table className="mt-2 text-xs text-charcoal-600">
               <tbody>
@@ -308,7 +309,9 @@ function Statement({ doc, style, logo }: Props) {
               </tbody>
             </table>
           </div>
-          <Logo style={style} logo={logo} />
+          <div className="flex min-w-0 flex-1 justify-center">
+            <Logo style={style} logo={logo} />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-8">
